@@ -296,7 +296,7 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
                     </button>
                   </div>
                   <span className={`min-w-0 flex-1 py-1 ${budget ? 'md:col-start-3 md:row-start-1' : 'flex items-baseline justify-between gap-2'}`}>
-                    <span className={`min-w-0 break-words text-sm ${it.checked ? 'text-ink-3 line-through' : 'text-ink'}`}>{it.label}</span>
+                    <span className={`min-w-0 break-words text-sm ${it.checked ? 'text-ink-3 line-through' : budget && partConfortAmbre(montantLigne(it), confortDe(it)) ? 'text-sun-soft' : 'text-ink'}`}>{it.label}</span>
                     {!budget && textePrix(it) && <span className="shrink-0 text-xs tabular-nums text-ink-3">{textePrix(it)}</span>}
                   </span>
                 </div>
