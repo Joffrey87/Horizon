@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { confortTropGrand, essentielDe, fourchette, montantLigne, niveauLigne, texteColonne, texteFourchette, totauxListe } from './listes'
+import { confortTropGrand, essentielDe, fourchette, montantLigne, niveauLigne, partsBarre, texteColonne, texteFourchette, totauxListe } from './listes'
 
 const l = (price_min: number | null, price_max: number | null, confort_min: number | null = null, confort_max: number | null = null) =>
   ({ price_min, price_max, confort_min, confort_max })
@@ -58,6 +58,23 @@ describe('part essentiel d’une ligne', () => {
     expect(essentielDe(l(100, null, 100, null))).toEqual({ min: 0, max: 0 })
   })
   it('reste nulle sans prix ni confort', () => expect(essentielDe(l(null, null))).toBeNull())
+})
+
+describe('parts de la barre', () => {
+  it('une ligne sans confort est toute essentielle', () => {
+    expect(partsBarre({ min: 180, max: 180 }, null)).toEqual({ essentiel: 1, confort: 0 })
+  })
+  it('répartit selon les milieux, pas les bornes', () => {
+    const p = partsBarre({ min: 60, max: 80 }, { min: 140, max: 200 })
+    expect(p.essentiel).toBeCloseTo(70 / 240)
+    expect(p.confort).toBeCloseTo(170 / 240)
+  })
+  it('une part confort seule remplit la barre', () => {
+    expect(partsBarre({ min: 0, max: 0 }, { min: 30, max: 40 })).toEqual({ essentiel: 0, confort: 1 })
+  })
+  it('sans montant : barre vide', () => {
+    expect(partsBarre(null, null)).toEqual({ essentiel: 0, confort: 0 })
+  })
 })
 
 describe('affichage et cohérence', () => {

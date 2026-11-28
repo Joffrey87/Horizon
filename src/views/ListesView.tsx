@@ -5,7 +5,8 @@ import type { ShoppingItem, ShoppingList, ShoppingSection } from '../lib/types'
 import { Card, Modal, EmptyState } from '../components/ui'
 import { trouverListeCourses } from '../lib/courses'
 import { useGlisserLateral } from '../lib/useGlisserLateral'
-import { confortDe, confortTropGrand, essentielDe, fourchette, niveauLigne, texteColonne, texteFourchette, totauxListe } from '../lib/listes'
+import { confortDe, confortTropGrand, essentielDe, fourchette, niveauLigne, partsBarre, texteColonne, texteFourchette, totauxListe } from '../lib/listes'
+import type { Fourchette } from '../lib/listes'
 
 const SECTIONS: { key: ShoppingSection; label: string }[] = [
   { key: 'alimentaire', label: 'Alimentaire' },
@@ -14,11 +15,29 @@ const SECTIONS: { key: ShoppingSection; label: string }[] = [
   { key: 'boucherie', label: 'Boucherie' },
 ]
 
-/** Grille des montants : deux colonnes de largeur fixe à droite (Essentiel / Confort).
- *  Mobile : 3 colonnes (libellé + 2 montants) pour ne pas déborder ; bureau : 3 poignées + libellé + 2 montants. */
-const GRILLE = 'grid min-w-0 grid-cols-[minmax(0,1fr)_8.5rem_8.5rem] gap-x-2 md:grid-cols-[auto_auto_auto_minmax(0,1fr)_8.5rem_8.5rem]'
-const COL_ESS = 'col-start-2 text-right text-xs tabular-nums md:col-start-5'
-const COL_CONF = 'col-start-3 text-right text-xs tabular-nums md:col-start-6'
+/** Grille budget : montants Essentiel / Confort de part et d'autre d'une barre de même largeur
+ *  et même abscisse sur chaque ligne. Mobile : libellé sur une première ligne, puis 3 colonnes
+ *  (montant · barre · montant) pour ne pas déborder. Bureau : poignées, libellé, puis les 3. */
+const GRILLE = 'grid min-w-0 grid-cols-[6.75rem_minmax(3.5rem,1fr)_6.75rem] gap-x-1.5 md:grid-cols-[minmax(0,1fr)_8.5rem_minmax(8rem,1fr)_8.5rem] md:gap-x-2'
+const COL_ESS = 'col-start-1 text-right text-[11px] tabular-nums md:col-start-2 md:text-xs'
+const COL_BAR = 'col-start-2 self-center md:col-start-3'
+const COL_CONF = 'col-start-3 text-right text-[11px] tabular-nums md:col-start-4 md:text-xs'
+
+/** Barre proportionnelle Essentiel (neutre) / Confort (ambre). Largeur = 100 % du prix de la ligne. */
+function BarreParts({ essentiel, confort, epaisse, estompee }: {
+  essentiel: Fourchette | null; confort: Fourchette | null; epaisse?: boolean; estompee?: boolean
+}) {
+  const p = partsBarre(essentiel, confort)
+  return (
+    <div
+      role="img"
+      aria-label={`Essentiel ${texteColonne(essentiel)}, confort ${texteColonne(confort)}`}
+      className={`flex w-full overflow-hidden rounded-full bg-line ${epaisse ? 'h-2' : 'h-1.5'} ${estompee ? 'opacity-50' : ''}`}>
+      {p.essentiel > 0 && <span className="h-full shrink-0 bg-ink-3" style={{ width: `${p.essentiel * 100}%` }} />}
+      {p.confort > 0 && <span className="h-full shrink-0 bg-sun" style={{ width: `${p.confort * 100}%` }} />}
+    </div>
+  )
+}
 
 const LIBELLES: Record<string, string> = Object.fromEntries(SECTIONS.map((x) => [x.key, x.label]))
 /** Nom affiché d'une sous-liste : rayon connu, sinon le nom saisi ; '' = articles sans sous-liste. */
@@ -259,10 +278,10 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
           <ul className="space-y-0.5">
             {g.items.map((it) => (
               <li key={it.id} data-item-id={it.id}
-                className={`group ${budget ? `${GRILLE} items-baseline` : 'flex min-w-0 items-start gap-1'} ${
+                className={`group ${budget ? `${GRILLE} items-center` : 'flex min-w-0 items-start gap-1'} ${
                   drag?.id === it.id ? 'opacity-40' : ''} ${
                   drag?.sur?.id === it.id ? (drag.sur.apres ? 'border-b-2 border-sun' : 'border-t-2 border-sun') : ''}`}>
-                <div className={`flex min-w-0 items-start gap-1 ${budget ? 'col-span-3 md:contents' : 'flex-1'}`}>
+                <div className={`flex min-w-0 items-start gap-1 ${budget ? 'col-span-3 md:col-span-1 md:col-start-1 md:row-start-1' : 'flex-1'}`}>
                   <button type="button" aria-label="Déplacer" title="Glisser pour déplacer"
                     onPointerDown={(e) => debutDrag(e, it)} onPointerMove={bougeDrag} onPointerUp={finDrag} onPointerCancel={() => setDrag(null)}
                     className="shrink-0 cursor-grab touch-none p-1 text-ink-3 active:cursor-grabbing md:col-start-1 md:row-start-1"><GripVertical size={14} /></button>
@@ -283,6 +302,9 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
                 {budget && (
                   <>
                     <span className={`${COL_ESS} row-start-2 md:row-start-1 ${it.checked ? 'text-ink-3' : 'text-ink-2'}`}>{texteColonne(essentielDe(it))}</span>
+                    <div className={`${COL_BAR} row-start-2 md:row-start-1`}>
+                      <BarreParts essentiel={essentielDe(it)} confort={confortDe(it)} estompee={it.checked} />
+                    </div>
                     <span className={`${COL_CONF} row-start-2 md:row-start-1 ${it.checked ? 'text-ink-3' : 'text-sun-soft'}`}>{texteColonne(confortDe(it))}</span>
                   </>
                 )}
@@ -370,11 +392,14 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
       ) : articles(shown)}
 
       {totaux && totaux.total.max > 0 && (
-        <div className={`${GRILLE} mt-3 items-baseline border-t border-line pt-2 text-xs text-ink-3`}>
-          <span className="col-span-3 text-sm text-ink md:col-span-1 md:col-start-4">
+        <div className={`${GRILLE} mt-3 items-center border-t border-line pt-2 text-xs text-ink-3`}>
+          <span className="col-span-3 text-sm text-ink md:col-span-1 md:col-start-1">
             Total <span className="font-semibold tabular-nums">{texteFourchette(totaux.total)}</span>
           </span>
           <span className={`${COL_ESS} row-start-2 text-ink-2 md:row-start-1`}>{texteColonne(totaux.essentiel)}</span>
+          <div className={`${COL_BAR} row-start-2 md:row-start-1`}>
+            <BarreParts essentiel={totaux.essentiel} confort={totaux.confort} epaisse />
+          </div>
           <span className={`${COL_CONF} row-start-2 text-sun-soft md:row-start-1`}>{texteColonne(totaux.confort)}</span>
         </div>
       )}

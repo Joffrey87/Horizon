@@ -77,6 +77,16 @@ export function texteFourchette(f: Fourchette | null): string {
 /** Colonne de montant : « — » si la fourchette est vide ou nulle. */
 export const texteColonne = (f: Fourchette | null): string => texteFourchette(f) || '—'
 
+/** Parts de la barre (0–1), d'après les milieux des fourchettes. La barre d'une ligne
+ *  représente 100 % de son propre prix (pas la comparaison aux autres lignes). */
+export function partsBarre(essentiel: Fourchette | null, confort: Fourchette | null): { essentiel: number; confort: number } {
+  const e = Math.max(0, milieu(essentiel))
+  const c = Math.max(0, milieu(confort))
+  const tot = e + c
+  if (tot <= 0) return { essentiel: 0, confort: 0 }
+  return { essentiel: e / tot, confort: c / tot }
+}
+
 /** La part confort dépasse-t-elle le prix (incohérent) ? Sans prix saisi, rien à comparer. */
 export function confortTropGrand(prix: Fourchette | null, confort: Fourchette | null): boolean {
   return !!prix && !!confort && confort.max > prix.max
