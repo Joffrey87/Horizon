@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { confortTropGrand, fourchette, montantLigne, niveauLigne, texteFourchette, totauxListe } from './listes'
+import { confortTropGrand, essentielDe, fourchette, montantLigne, niveauLigne, texteColonne, texteFourchette, totauxListe } from './listes'
 
 const l = (price_min: number | null, price_max: number | null, confort_min: number | null = null, confort_max: number | null = null) =>
   ({ price_min, price_max, confort_min, confort_max })
@@ -45,12 +45,30 @@ describe('totaux', () => {
   })
 })
 
+describe('part essentiel d’une ligne', () => {
+  it('égale le prix en l’absence de part confort', () => {
+    expect(essentielDe(l(180, null))).toEqual({ min: 180, max: 180 })
+  })
+  it('soustrait la part confort, y compris en fourchette', () => {
+    expect(essentielDe(l(24, null, 5, null))).toEqual({ min: 19, max: 19 })
+    expect(essentielDe(l(200, 280, 140, 200))).toEqual({ min: 60, max: 80 })
+  })
+  it('vaut 0 si tout le montant est du confort (pas de prix, ou part égale au prix)', () => {
+    expect(essentielDe(l(null, null, 30, 40))).toEqual({ min: 0, max: 0 })
+    expect(essentielDe(l(100, null, 100, null))).toEqual({ min: 0, max: 0 })
+  })
+  it('reste nulle sans prix ni confort', () => expect(essentielDe(l(null, null))).toBeNull())
+})
+
 describe('affichage et cohérence', () => {
   it('« 3 € » ou « 3–5 € », décimales à la française', () => {
     expect(texteFourchette({ min: 3, max: 3 })).toBe('3 €')
     expect(texteFourchette({ min: 3, max: 5.5 })).toBe('3–5,50 € '.trim())
     expect(texteFourchette(null)).toBe('')
     expect(texteFourchette({ min: 0, max: 0 })).toBe('')
+    expect(texteColonne(null)).toBe('—')
+    expect(texteColonne({ min: 0, max: 0 })).toBe('—')
+    expect(texteColonne({ min: 19, max: 19 })).toBe('19 €')
   })
   it('refuse une part confort supérieure au prix', () => {
     expect(confortTropGrand(fourchette(100, null), fourchette(120, null))).toBe(true)

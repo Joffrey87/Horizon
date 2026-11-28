@@ -5,7 +5,7 @@ import type { ShoppingItem, ShoppingList, ShoppingSection } from '../lib/types'
 import { Card, Modal, EmptyState } from '../components/ui'
 import { trouverListeCourses } from '../lib/courses'
 import { useGlisserLateral } from '../lib/useGlisserLateral'
-import { confortDe, confortTropGrand, fourchette, niveauLigne, texteFourchette, totauxListe } from '../lib/listes'
+import { confortDe, confortTropGrand, essentielDe, fourchette, niveauLigne, texteColonne, texteFourchette, totauxListe } from '../lib/listes'
 
 const SECTIONS: { key: ShoppingSection; label: string }[] = [
   { key: 'alimentaire', label: 'Alimentaire' },
@@ -13,6 +13,12 @@ const SECTIONS: { key: ShoppingSection; label: string }[] = [
   { key: 'non_alimentaire', label: 'Non-alimentaire' },
   { key: 'boucherie', label: 'Boucherie' },
 ]
+
+/** Grille des montants : deux colonnes de largeur fixe à droite (Essentiel / Confort).
+ *  Mobile : 3 colonnes (libellé + 2 montants) pour ne pas déborder ; bureau : 3 poignées + libellé + 2 montants. */
+const GRILLE = 'grid min-w-0 grid-cols-[minmax(0,1fr)_8.5rem_8.5rem] gap-x-2 md:grid-cols-[auto_auto_auto_minmax(0,1fr)_8.5rem_8.5rem]'
+const COL_ESS = 'col-start-2 text-right text-xs tabular-nums md:col-start-5'
+const COL_CONF = 'col-start-3 text-right text-xs tabular-nums md:col-start-6'
 
 const LIBELLES: Record<string, string> = Object.fromEntries(SECTIONS.map((x) => [x.key, x.label]))
 /** Nom affiché d'une sous-liste : rayon connu, sinon le nom saisi ; '' = articles sans sous-liste. */
@@ -241,36 +247,45 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
     <p className="py-3 text-sm text-ink-3">Aucun article ici. Ajoute-en un ci-dessous.</p>
   ) : (
     <div className="space-y-2">
+      {budget && (
+        <div className={`${GRILLE} mb-0.5`}>
+          <span className={`${COL_ESS} text-[11px] font-semibold uppercase tracking-wide text-ink-3`}>Essentiel</span>
+          <span className={`${COL_CONF} text-[11px] font-semibold uppercase tracking-wide text-ink-3`}>Confort</span>
+        </div>
+      )}
       {groupByCategory(liste).map((g) => (
         <div key={g.category ?? '__'}>
           {g.category && <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink-3">{g.category}</p>}
           <ul className="space-y-0.5">
             {g.items.map((it) => (
               <li key={it.id} data-item-id={it.id}
-                className={`group flex min-w-0 items-start gap-1 ${drag?.id === it.id ? 'opacity-40' : ''} ${
+                className={`group ${budget ? `${GRILLE} items-baseline` : 'flex min-w-0 items-start gap-1'} ${
+                  drag?.id === it.id ? 'opacity-40' : ''} ${
                   drag?.sur?.id === it.id ? (drag.sur.apres ? 'border-b-2 border-sun' : 'border-t-2 border-sun') : ''}`}>
-                <button type="button" aria-label="Déplacer" title="Glisser pour déplacer"
-                  onPointerDown={(e) => debutDrag(e, it)} onPointerMove={bougeDrag} onPointerUp={finDrag} onPointerCancel={() => setDrag(null)}
-                  className="shrink-0 cursor-grab touch-none p-1 text-ink-3 active:cursor-grabbing"><GripVertical size={14} /></button>
-                <button onClick={() => setEdition(it)}
-                  className="btn-ghost p-1 opacity-0 transition-opacity group-hover:opacity-100 max-md:opacity-60" title="Modifier" aria-label="Modifier">
-                  <Pencil size={13} />
-                </button>
-                <button onClick={() => void s.remove('shopping_items', it.id)}
-                  className="btn-ghost p-1 opacity-0 transition-opacity group-hover:opacity-100 max-md:opacity-60" title="Retirer" aria-label="Retirer">
-                  <Trash2 size={13} />
-                </button>
-                <button onClick={() => void s.update('shopping_items', it.id, { checked: !it.checked })}
-                  className="flex min-w-0 flex-1 flex-col gap-y-0.5 py-1 text-left md:flex-row md:flex-wrap md:items-baseline md:gap-x-2">
-                  <span className={`min-w-0 break-words text-sm md:flex-1 md:basis-40 ${it.checked ? 'text-ink-3 line-through' : 'text-ink'}`}>{it.label}</span>
-                  <span className="flex min-w-0 max-w-full flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 md:ml-auto">
-                    {budget && niveauLigne(it) === 'confort' && <span className="text-xs text-sun-soft">Confort</span>}
-                    {budget && texteFourchette(confortDe(it)) && (
-                      <span className="text-xs tabular-nums text-sun-soft">{texteFourchette(confortDe(it))}</span>
-                    )}
-                    {textePrix(it) && <span className="text-xs tabular-nums text-ink-3">{textePrix(it)}</span>}
-                  </span>
-                </button>
+                <div className={`flex min-w-0 items-start gap-1 ${budget ? 'col-span-3 md:contents' : 'flex-1'}`}>
+                  <button type="button" aria-label="Déplacer" title="Glisser pour déplacer"
+                    onPointerDown={(e) => debutDrag(e, it)} onPointerMove={bougeDrag} onPointerUp={finDrag} onPointerCancel={() => setDrag(null)}
+                    className="shrink-0 cursor-grab touch-none p-1 text-ink-3 active:cursor-grabbing md:col-start-1 md:row-start-1"><GripVertical size={14} /></button>
+                  <button onClick={() => setEdition(it)}
+                    className="btn-ghost shrink-0 p-1 opacity-0 transition-opacity group-hover:opacity-100 max-md:opacity-60 md:col-start-2 md:row-start-1" title="Modifier" aria-label="Modifier">
+                    <Pencil size={13} />
+                  </button>
+                  <button onClick={() => void s.remove('shopping_items', it.id)}
+                    className="btn-ghost shrink-0 p-1 opacity-0 transition-opacity group-hover:opacity-100 max-md:opacity-60 md:col-start-3 md:row-start-1" title="Retirer" aria-label="Retirer">
+                    <Trash2 size={13} />
+                  </button>
+                  <button onClick={() => void s.update('shopping_items', it.id, { checked: !it.checked })}
+                    className={`min-w-0 flex-1 py-1 text-left ${budget ? 'md:col-start-4 md:row-start-1' : 'flex items-baseline justify-between gap-2'}`}>
+                    <span className={`min-w-0 break-words text-sm ${it.checked ? 'text-ink-3 line-through' : 'text-ink'}`}>{it.label}</span>
+                    {!budget && textePrix(it) && <span className="shrink-0 text-xs tabular-nums text-ink-3">{textePrix(it)}</span>}
+                  </button>
+                </div>
+                {budget && (
+                  <>
+                    <span className={`${COL_ESS} row-start-2 md:row-start-1 ${it.checked ? 'text-ink-3' : 'text-ink-2'}`}>{texteColonne(essentielDe(it))}</span>
+                    <span className={`${COL_CONF} row-start-2 md:row-start-1 ${it.checked ? 'text-ink-3' : 'text-sun-soft'}`}>{texteColonne(confortDe(it))}</span>
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -355,10 +370,12 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
       ) : articles(shown)}
 
       {totaux && totaux.total.max > 0 && (
-        <div className="mt-3 flex min-w-0 flex-wrap items-baseline justify-end gap-x-3 gap-y-0.5 border-t border-line pt-2 text-xs text-ink-3">
-          <span>Essentiel <span className="tabular-nums text-ink-2">{texteFourchette(totaux.essentiel) || '0 €'}</span></span>
-          <span>Confort <span className="tabular-nums text-sun-soft">{texteFourchette(totaux.confort) || '0 €'}</span></span>
-          <span className="text-sm text-ink">Total <span className="font-semibold tabular-nums">{texteFourchette(totaux.total)}</span></span>
+        <div className={`${GRILLE} mt-3 items-baseline border-t border-line pt-2 text-xs text-ink-3`}>
+          <span className="col-span-3 text-sm text-ink md:col-span-1 md:col-start-4">
+            Total <span className="font-semibold tabular-nums">{texteFourchette(totaux.total)}</span>
+          </span>
+          <span className={`${COL_ESS} row-start-2 text-ink-2 md:row-start-1`}>{texteColonne(totaux.essentiel)}</span>
+          <span className={`${COL_CONF} row-start-2 text-sun-soft md:row-start-1`}>{texteColonne(totaux.confort)}</span>
         </div>
       )}
       {edition && <EditItem item={edition} budget={budget} onClose={() => setEdition(null)} />}

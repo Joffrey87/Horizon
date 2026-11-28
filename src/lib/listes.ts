@@ -37,6 +37,16 @@ export function niveauLigne(it: Prix & Confort): Niveau {
 /** Fourchette utilisée dans les totaux d'une ligne : son prix, à défaut sa part confort. */
 export const montantLigne = (it: Prix & Confort): Fourchette | null => prixDe(it) ?? confortDe(it)
 
+/** Part « essentiel » d'une ligne : le prix moins la part confort (bornes à bornes). Sans prix, 0. */
+export function essentielDe(it: Prix & Confort): Fourchette | null {
+  const p = prixDe(it)
+  const c = confortDe(it)
+  if (!p && !c) return null
+  if (!p) return { min: 0, max: 0 }
+  if (!c) return p
+  return { min: Math.max(0, p.min - c.min), max: Math.max(0, p.max - c.max) }
+}
+
 export interface TotauxListe { essentiel: Fourchette; confort: Fourchette; total: Fourchette }
 
 /** Totaux d'une liste : le total est la somme des prix (à défaut, de la part confort).
@@ -63,6 +73,9 @@ export function texteFourchette(f: Fourchette | null): string {
   if (!f || (f.min === 0 && f.max === 0)) return ''
   return f.min === f.max ? `${eur(f.min)} €` : `${eur(f.min)}–${eur(f.max)} €`
 }
+
+/** Colonne de montant : « — » si la fourchette est vide ou nulle. */
+export const texteColonne = (f: Fourchette | null): string => texteFourchette(f) || '—'
 
 /** La part confort dépasse-t-elle le prix (incohérent) ? Sans prix saisi, rien à comparer. */
 export function confortTropGrand(prix: Fourchette | null, confort: Fourchette | null): boolean {
