@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Plus, Trash2, RotateCcw, Repeat, ListPlus, GripVertical, Pencil, Users, Euro } from 'lucide-react'
+import { Plus, Trash2, RotateCcw, Repeat, ListPlus, GripVertical, Pencil, Users, Euro, Check } from 'lucide-react'
 import { useHorizon, vueCourante } from '../lib/store'
 import type { ShoppingItem, ShoppingList, ShoppingSection } from '../lib/types'
 import { Card, Modal, EmptyState } from '../components/ui'
 import { trouverListeCourses } from '../lib/courses'
 import { useGlisserLateral } from '../lib/useGlisserLateral'
-import { confortDe, confortTropGrand, essentielDe, fourchette, niveauLigne, partsBarre, texteColonne, texteFourchette, totauxListe } from '../lib/listes'
+import { confortDe, confortTropGrand, essentielDe, fourchette, montantLigne, niveauLigne, partsBarre, texteColonne, totauxListe } from '../lib/listes'
 import type { Fourchette } from '../lib/listes'
 
 const SECTIONS: { key: ShoppingSection; label: string }[] = [
@@ -15,13 +15,13 @@ const SECTIONS: { key: ShoppingSection; label: string }[] = [
   { key: 'boucherie', label: 'Boucherie' },
 ]
 
-/** Grille budget : montants Essentiel / Confort de part et d'autre d'une barre de même largeur
- *  et même abscisse sur chaque ligne. Mobile : libellé sur une première ligne, puis 3 colonnes
- *  (montant · barre · montant) pour ne pas déborder. Bureau : poignées, libellé, puis les 3. */
-const GRILLE = 'grid min-w-0 grid-cols-[6.75rem_minmax(3.5rem,1fr)_6.75rem] gap-x-1.5 md:grid-cols-[minmax(0,1fr)_8.5rem_minmax(8rem,1fr)_8.5rem] md:gap-x-2'
-const COL_ESS = 'col-start-1 text-right text-[11px] tabular-nums md:col-start-2 md:text-xs'
-const COL_BAR = 'col-start-2 self-center md:col-start-3'
-const COL_CONF = 'col-start-3 text-right text-[11px] tabular-nums md:col-start-4 md:text-xs'
+/** Grille budget : 1re colonne = prix total de la ligne, barre au centre, Confort à droite.
+ *  L'Essentiel n'apparaît qu'une fois la ligne ouverte. Mobile : libellé puis 3 colonnes
+ *  (total · barre · confort). Bureau : poignées, total, libellé, barre, confort. */
+const GRILLE = 'grid min-w-0 grid-cols-[6.75rem_minmax(3.5rem,1fr)_6.75rem] gap-x-1.5 md:grid-cols-[3.5rem_7.5rem_minmax(0,1fr)_minmax(8rem,1fr)_7.5rem] md:gap-x-2'
+const COL_TOTAL = 'col-start-1 text-right text-[11px] tabular-nums md:col-start-2 md:text-xs'
+const COL_BAR = 'col-start-2 self-center md:col-start-4'
+const COL_CONF = 'col-start-3 text-right text-[11px] tabular-nums md:col-start-5 md:text-xs'
 
 /** Barre proportionnelle Essentiel (neutre) / Confort (ambre). Largeur = 100 % du prix de la ligne. */
 function BarreParts({ essentiel, confort, epaisse, estompee }: {
@@ -172,6 +172,8 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
   const totaux = budget ? totauxListe(shown) : null
   const volet = useRef<HTMLDivElement>(null)
   const [edition, setEdition] = useState<ShoppingItem | null>(null)
+  const [ouvert, setOuvert] = useState<string | null>(null)
+  const [piedOuvert, setPiedOuvert] = useState(false)
   // Glisser-déposer (doigt ou souris) par la poignée : avant/après un article (même liste, même sous-liste ou une autre),
   // ou sur l'onglet d'une sous-liste pour y déposer l'article en dernier.
   const [drag, setDrag] = useState<{ id: string; sur: { id: string; apres: boolean } | null; onglet: string | null } | null>(null)
@@ -226,6 +228,7 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
     if (el && Math.round(el.scrollLeft / Math.max(1, el.clientWidth)) !== i) el.scrollTo({ left: i * el.clientWidth, behavior: doux ? 'smooth' : 'auto' })
   }
   useEffect(() => { if (avecSous) aller(index, false) }, [list.id, avecSous]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setOuvert(null); setPiedOuvert(false) }, [list.id, courant])
   // Molette sur la rangée des sous-listes : une cran = sous-liste suivante / précédente.
   const derniereMolette = useRef(0)
   const surMolette = (e: React.WheelEvent) => {
@@ -268,7 +271,6 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
     <div className="space-y-2">
       {budget && (
         <div className={`${GRILLE} mb-0.5`}>
-          <span className={`${COL_ESS} text-[11px] font-semibold uppercase tracking-wide text-ink-3`}>Essentiel</span>
           <span className={`${COL_CONF} text-[11px] font-semibold uppercase tracking-wide text-ink-3`}>Confort</span>
         </div>
       )}
@@ -278,35 +280,54 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
           <ul className="space-y-0.5">
             {g.items.map((it) => (
               <li key={it.id} data-item-id={it.id}
-                className={`group ${budget ? `${GRILLE} items-center` : 'flex min-w-0 items-start gap-1'} ${
+                aria-expanded={ouvert === it.id}
+                onClick={() => setOuvert((id) => id === it.id ? null : it.id)}
+                className={`group cursor-pointer ${budget ? `${GRILLE} items-center` : 'flex min-w-0 flex-col'} ${
                   drag?.id === it.id ? 'opacity-40' : ''} ${
                   drag?.sur?.id === it.id ? (drag.sur.apres ? 'border-b-2 border-sun' : 'border-t-2 border-sun') : ''}`}>
-                <div className={`flex min-w-0 items-start gap-1 ${budget ? 'col-span-3 md:col-span-1 md:col-start-1 md:row-start-1' : 'flex-1'}`}>
-                  <button type="button" aria-label="Déplacer" title="Glisser pour déplacer"
-                    onPointerDown={(e) => debutDrag(e, it)} onPointerMove={bougeDrag} onPointerUp={finDrag} onPointerCancel={() => setDrag(null)}
-                    className="shrink-0 cursor-grab touch-none p-1 text-ink-3 active:cursor-grabbing md:col-start-1 md:row-start-1"><GripVertical size={14} /></button>
-                  <button onClick={() => setEdition(it)}
-                    className="btn-ghost shrink-0 p-1 opacity-0 transition-opacity group-hover:opacity-100 max-md:opacity-60 md:col-start-2 md:row-start-1" title="Modifier" aria-label="Modifier">
-                    <Pencil size={13} />
-                  </button>
-                  <button onClick={() => void s.remove('shopping_items', it.id)}
-                    className="btn-ghost shrink-0 p-1 opacity-0 transition-opacity group-hover:opacity-100 max-md:opacity-60 md:col-start-3 md:row-start-1" title="Retirer" aria-label="Retirer">
-                    <Trash2 size={13} />
-                  </button>
-                  <button onClick={() => void s.update('shopping_items', it.id, { checked: !it.checked })}
-                    className={`min-w-0 flex-1 py-1 text-left ${budget ? 'md:col-start-4 md:row-start-1' : 'flex items-baseline justify-between gap-2'}`}>
+                <div className={`flex min-w-0 items-center gap-1 ${budget ? 'col-span-3 md:contents' : ''}`}>
+                  <div className="flex shrink-0 items-center gap-1 md:col-start-1 md:row-start-1">
+                    <button type="button" aria-label="Déplacer" title="Glisser pour déplacer"
+                      onClick={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => debutDrag(e, it)} onPointerMove={bougeDrag} onPointerUp={finDrag} onPointerCancel={() => setDrag(null)}
+                      className="shrink-0 cursor-grab touch-none p-1 text-ink-3 active:cursor-grabbing"><GripVertical size={14} /></button>
+                    <button type="button" role="checkbox" aria-checked={it.checked}
+                      aria-label={it.checked ? 'Décocher' : 'Cocher'}
+                      onClick={(e) => { e.stopPropagation(); void s.update('shopping_items', it.id, { checked: !it.checked }) }}
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border ${
+                        it.checked ? 'border-ink-2 bg-ink-2 text-panel' : 'border-ink-3'}`}>
+                      {it.checked && <Check size={11} strokeWidth={3} />}
+                    </button>
+                  </div>
+                  <span className={`min-w-0 flex-1 py-1 ${budget ? 'md:col-start-3 md:row-start-1' : 'flex items-baseline justify-between gap-2'}`}>
                     <span className={`min-w-0 break-words text-sm ${it.checked ? 'text-ink-3 line-through' : 'text-ink'}`}>{it.label}</span>
                     {!budget && textePrix(it) && <span className="shrink-0 text-xs tabular-nums text-ink-3">{textePrix(it)}</span>}
-                  </button>
+                  </span>
                 </div>
                 {budget && (
                   <>
-                    <span className={`${COL_ESS} row-start-2 md:row-start-1 ${it.checked ? 'text-ink-3' : 'text-ink-2'}`}>{texteColonne(essentielDe(it))}</span>
+                    <span className={`${COL_TOTAL} row-start-2 md:row-start-1 ${it.checked ? 'text-ink-3' : 'text-ink-2'}`}>{texteColonne(montantLigne(it))}</span>
                     <div className={`${COL_BAR} row-start-2 md:row-start-1`}>
                       <BarreParts essentiel={essentielDe(it)} confort={confortDe(it)} estompee={it.checked} />
                     </div>
                     <span className={`${COL_CONF} row-start-2 md:row-start-1 ${it.checked ? 'text-ink-3' : 'text-sun-soft'}`}>{texteColonne(confortDe(it))}</span>
                   </>
+                )}
+                {ouvert === it.id && (
+                  <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-xs ${budget ? 'col-span-full' : ''}`}
+                    onClick={(e) => e.stopPropagation()}>
+                    {budget && (
+                      <span className="text-ink-2">Essentiel <span className="tabular-nums">{texteColonne(essentielDe(it))}</span></span>
+                    )}
+                    <span className="ml-auto flex items-center gap-1">
+                      <button type="button" className="btn-ghost flex items-center gap-1 px-2 py-1" onClick={() => setEdition(it)}>
+                        <Pencil size={13} /> Modifier
+                      </button>
+                      <button type="button" className="btn-ghost flex items-center gap-1 px-2 py-1" onClick={() => void s.remove('shopping_items', it.id)}>
+                        <Trash2 size={13} /> Supprimer
+                      </button>
+                    </span>
+                  </div>
                 )}
               </li>
             ))}
@@ -392,15 +413,22 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
       ) : articles(shown)}
 
       {totaux && totaux.total.max > 0 && (
-        <div className={`${GRILLE} mt-3 items-center border-t border-line pt-2 text-xs text-ink-3`}>
-          <span className="col-span-3 text-sm text-ink md:col-span-1 md:col-start-1">
-            Total <span className="font-semibold tabular-nums">{texteFourchette(totaux.total)}</span>
-          </span>
-          <span className={`${COL_ESS} row-start-2 text-ink-2 md:row-start-1`}>{texteColonne(totaux.essentiel)}</span>
-          <div className={`${COL_BAR} row-start-2 md:row-start-1`}>
-            <BarreParts essentiel={totaux.essentiel} confort={totaux.confort} epaisse />
+        <div className="mt-3 border-t border-line pt-2">
+          <p className="mb-1 text-sm text-ink md:hidden">Total</p>
+          <div
+            className={`${GRILLE} cursor-pointer items-center text-xs text-ink-3`}
+            aria-expanded={piedOuvert}
+            onClick={() => setPiedOuvert((v) => !v)}>
+            <span className="hidden self-center text-sm text-ink md:col-start-1 md:row-start-1 md:block">Total</span>
+            <span className={`${COL_TOTAL} row-start-2 font-semibold text-ink md:row-start-1`}>{texteColonne(totaux.total)}</span>
+            <div className={`${COL_BAR} row-start-2 md:row-start-1`}>
+              <BarreParts essentiel={totaux.essentiel} confort={totaux.confort} epaisse />
+            </div>
+            <span className={`${COL_CONF} row-start-2 text-sun-soft md:row-start-1`}>{texteColonne(totaux.confort)}</span>
           </div>
-          <span className={`${COL_CONF} row-start-2 text-sun-soft md:row-start-1`}>{texteColonne(totaux.confort)}</span>
+          {piedOuvert && (
+            <p className="mt-1 text-xs text-ink-2">Essentiel <span className="tabular-nums">{texteColonne(totaux.essentiel)}</span></p>
+          )}
         </div>
       )}
       {edition && <EditItem item={edition} budget={budget} onClose={() => setEdition(null)} />}
