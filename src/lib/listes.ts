@@ -39,15 +39,19 @@ export const montantLigne = (it: Prix & Confort): Fourchette | null => prixDe(it
 
 export interface TotauxListe { essentiel: Fourchette; confort: Fourchette; total: Fourchette }
 
-/** Totaux par niveau de ligne (prix des lignes Essentiel / des lignes Confort) et total général. */
+/** Totaux d'une liste : le total est la somme des prix (à défaut, de la part confort).
+ *  « Confort » additionne les parts confort de toutes les lignes ; « Essentiel » est le reste. */
 export function totauxListe(items: (Prix & Confort)[]): TotauxListe {
   const t: TotauxListe = { essentiel: { min: 0, max: 0 }, confort: { min: 0, max: 0 }, total: { min: 0, max: 0 } }
   for (const it of items) {
     const m = montantLigne(it)
-    if (!m) continue
-    const n = niveauLigne(it)
-    t[n].min += m.min; t[n].max += m.max
-    t.total.min += m.min; t.total.max += m.max
+    if (m) { t.total.min += m.min; t.total.max += m.max }
+    const c = confortDe(it)
+    if (c) { t.confort.min += c.min; t.confort.max += c.max }
+  }
+  t.essentiel = {
+    min: Math.max(0, t.total.min - t.confort.min),
+    max: Math.max(0, t.total.max - t.confort.max),
   }
   return t
 }

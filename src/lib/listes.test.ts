@@ -23,15 +23,25 @@ describe('niveau d’une ligne (part confort / prix, milieux des fourchettes)', 
 })
 
 describe('totaux', () => {
-  it('sépare les prix des lignes Essentiel et Confort, en fourchettes', () => {
+  it('le confort du pied est la somme des parts, l’essentiel le reste, le total inchangé', () => {
+    // 180 (sans part) + 100–140 (part 90) + 24 (part 10, ligne pourtant Essentiel)
     const t = totauxListe([l(180, null), l(100, 140, 90, null), l(24, null, 10, null), l(null, null)])
-    expect(t.essentiel).toEqual({ min: 204, max: 204 })
-    expect(t.confort).toEqual({ min: 100, max: 140 })
     expect(t.total).toEqual({ min: 304, max: 344 })
+    expect(t.confort).toEqual({ min: 100, max: 100 }) // 90 + 10, pas le prix des lignes « Confort »
+    expect(t.essentiel).toEqual({ min: 204, max: 244 })
+  })
+  it('une ligne Essentiel avec une petite part confort la verse bien au total Confort', () => {
+    const t = totauxListe([l(24, null, 5, null)])
+    expect(t.total).toEqual({ min: 24, max: 24 })
+    expect(t.confort).toEqual({ min: 5, max: 5 })
+    expect(t.essentiel).toEqual({ min: 19, max: 19 })
   })
   it('une ligne sans prix ni confort ne compte pas ; la part confort seule tient lieu de prix', () => {
     expect(montantLigne(l(null, null))).toBeNull()
-    expect(totauxListe([l(null, null, 30, 40)]).confort).toEqual({ min: 30, max: 40 })
+    const t = totauxListe([l(null, null, 30, 40)])
+    expect(t.confort).toEqual({ min: 30, max: 40 })
+    expect(t.total).toEqual({ min: 30, max: 40 })
+    expect(t.essentiel).toEqual({ min: 0, max: 0 })
   })
 })
 

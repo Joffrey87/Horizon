@@ -5,7 +5,7 @@ import type { ShoppingItem, ShoppingList, ShoppingSection } from '../lib/types'
 import { Card, Modal, EmptyState } from '../components/ui'
 import { trouverListeCourses } from '../lib/courses'
 import { useGlisserLateral } from '../lib/useGlisserLateral'
-import { confortTropGrand, fourchette, niveauLigne, texteFourchette, totauxListe } from '../lib/listes'
+import { confortDe, confortTropGrand, fourchette, niveauLigne, texteFourchette, totauxListe } from '../lib/listes'
 
 const SECTIONS: { key: ShoppingSection; label: string }[] = [
   { key: 'alimentaire', label: 'Alimentaire' },
@@ -263,8 +263,13 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
                 <button onClick={() => void s.update('shopping_items', it.id, { checked: !it.checked })}
                   className="flex flex-1 items-center gap-2.5 py-1 text-left">
                   <span className={`text-sm ${it.checked ? 'text-ink-3 line-through' : 'text-ink'}`}>{it.label}</span>
-                  {budget && niveauLigne(it) === 'confort' && <span className="ml-auto shrink-0 text-xs text-sun-soft">Confort</span>}
-                  {textePrix(it) && <span className={`${budget && niveauLigne(it) === 'confort' ? '' : 'ml-auto '}shrink-0 text-xs tabular-nums text-ink-3`}>{textePrix(it)}</span>}
+                  <span className="ml-auto flex shrink-0 items-baseline gap-2">
+                    {budget && niveauLigne(it) === 'confort' && <span className="text-xs text-sun-soft">Confort</span>}
+                    {budget && texteFourchette(confortDe(it)) && (
+                      <span className="text-xs tabular-nums text-sun-soft">{texteFourchette(confortDe(it))}</span>
+                    )}
+                    {textePrix(it) && <span className="text-xs tabular-nums text-ink-3">{textePrix(it)}</span>}
+                  </span>
                 </button>
               </li>
             ))}
