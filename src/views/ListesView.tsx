@@ -268,7 +268,7 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
     <div className="space-y-2">
       {budget && (
         <div className={`${GRILLE} mb-0.5`}>
-          <span className={`${COL_BAR} col-span-2 text-right text-[11px] font-semibold uppercase tracking-wide text-ink-3 md:col-span-1 md:col-start-5`}>Part confort</span>
+          <span className={`${COL_BAR} col-span-2 text-right text-[11px] font-semibold uppercase tracking-wide text-sun-soft md:col-span-1 md:col-start-5`}>Part confort</span>
         </div>
       )}
       {groupByCategory(liste).map((g) => (
