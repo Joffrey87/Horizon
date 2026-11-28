@@ -15,13 +15,13 @@ const SECTIONS: { key: ShoppingSection; label: string }[] = [
   { key: 'boucherie', label: 'Boucherie' },
 ]
 
-/** Grille budget : 1re colonne = prix total de la ligne, barre au centre, Confort à droite.
- *  L'Essentiel n'apparaît qu'une fois la ligne ouverte. Mobile : libellé puis 3 colonnes
- *  (total · barre · confort). Bureau : poignées, total, libellé, barre, confort. */
-const GRILLE = 'grid min-w-0 grid-cols-[6.75rem_minmax(3.5rem,1fr)_6.75rem] gap-x-1.5 md:grid-cols-[3.5rem_7.5rem_minmax(0,1fr)_minmax(8rem,1fr)_7.5rem] md:gap-x-2'
+/** Grille budget : 1re colonne = prix total de la ligne, barre, part confort à droite.
+ *  L'Essentiel n'apparaît qu'une fois la ligne ouverte. Mobile : libellé puis total à gauche
+ *  et le bloc barre + part confort ancré à droite. Bureau : poignées, total, libellé, barre, part confort. */
+const GRILLE = 'grid min-w-0 grid-cols-[6.25rem_minmax(0,1fr)_4.5rem_6.25rem] gap-x-1.5 md:grid-cols-[3.5rem_7.5rem_minmax(0,1fr)_minmax(8rem,1fr)_7.5rem] md:gap-x-2'
 const COL_TOTAL = 'col-start-1 text-right text-[11px] tabular-nums md:col-start-2 md:text-xs'
-const COL_BAR = 'col-start-2 self-center md:col-start-4'
-const COL_CONF = 'col-start-3 text-right text-[11px] tabular-nums md:col-start-5 md:text-xs'
+const COL_BAR = 'col-start-3 self-center md:col-start-4'
+const COL_CONF = 'col-start-4 text-right text-[11px] tabular-nums md:col-start-5 md:text-xs'
 
 /** Barre proportionnelle Essentiel (neutre) / Confort (ambre). Largeur = 100 % du prix de la ligne. */
 function BarreParts({ essentiel, confort, epaisse, estompee }: {
@@ -271,7 +271,7 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
     <div className="space-y-2">
       {budget && (
         <div className={`${GRILLE} mb-0.5`}>
-          <span className={`${COL_CONF} text-[11px] font-semibold uppercase tracking-wide text-ink-3`}>Confort</span>
+          <span className={`${COL_BAR} col-span-2 text-right text-[11px] font-semibold uppercase tracking-wide text-ink-3 md:col-span-1 md:col-start-5`}>Part confort</span>
         </div>
       )}
       {groupByCategory(liste).map((g) => (
@@ -285,7 +285,7 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
                 className={`group cursor-pointer ${budget ? `${GRILLE} items-center` : 'flex min-w-0 flex-col'} ${
                   drag?.id === it.id ? 'opacity-40' : ''} ${
                   drag?.sur?.id === it.id ? (drag.sur.apres ? 'border-b-2 border-sun' : 'border-t-2 border-sun') : ''}`}>
-                <div className={`flex min-w-0 items-center gap-1 ${budget ? 'col-span-3 md:contents' : ''}`}>
+                <div className={`flex min-w-0 items-center gap-1 ${budget ? 'col-span-4 md:contents' : ''}`}>
                   <div className="flex shrink-0 items-center gap-1 md:col-start-1 md:row-start-1">
                     <button type="button" aria-label="Déplacer" title="Glisser pour déplacer"
                       onClick={(e) => e.stopPropagation()}
