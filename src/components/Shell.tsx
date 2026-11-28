@@ -113,8 +113,8 @@ export function Shell({ children }: { children: ReactNode }) {
     const v = vue && apercu ? { ...vue, actif: true } : vue
     if (v?.actif && !routeAutorisee(pathname, v)) navigate(pageAccueil(v) ?? '/', { replace: true })
   }, [vue, apercu, pathname, navigate])
-  // Raccourci « Courses » dans l'Agenda (pas en vue partagée : la liste est privée).
-  const caddie = !vue && pathname.startsWith('/temps')
+  // Raccourci « Courses » dans l'Agenda (en vue partagée, seulement si l'onglet Listes est ouvert à ce compte).
+  const caddie = (!vue || vue.onglets.includes('listes')) && pathname.startsWith('/temps')
   // Agenda (téléphone) : le « + » quitte le coin de l'écran et rejoint la ligne du haut, à côté du caddie.
   // Téléphone seulement : sur ordinateur, le « + » reste en bas à droite comme avant.
   const telephone = useMediaQuery('(max-width: 767px)')
@@ -261,10 +261,12 @@ export function Shell({ children }: { children: ReactNode }) {
                 aria-label="Liste de courses" title="Liste de courses">
                 <ShoppingCart size={18} strokeWidth={1.9} />
               </Link>
-              <Link to="/finances" onClick={() => setMenuOpen(false)} className="btn-ghost p-2"
-                aria-label="Résumé des finances" title="Résumé des finances">
-                <Euro size={18} strokeWidth={1.9} />
-              </Link>
+              {(!vue || vue.onglets.includes('finances')) && (
+                <Link to="/finances" onClick={() => setMenuOpen(false)} className="btn-ghost p-2"
+                  aria-label="Résumé des finances" title="Résumé des finances">
+                  <Euro size={18} strokeWidth={1.9} />
+                </Link>
+              )}
             </div>
           )}
           {/* Assistant mis de côté (masqué) — voir AssistantPanel.tsx, réactivable plus tard. */}

@@ -15,7 +15,7 @@ import {
 import { ecrireCopie, enregistrerCopieFinances, lireCopie, oublierAppareil, ouvrirCopieFinances, sessionStockee } from './horsLigne/copie'
 import { messageFonction } from './functionError'
 import { ecrituresBudgetMois, LIGNE_BUDGET_MOIS } from './finances'
-import { ecriturePermise, projetsVisibles, tachesVisibles, vueActive } from './partage'
+import { ecriturePermise, ecritChezLeProprietaire, listesVisibles, projetsVisibles, tachesVisibles, vueActive } from './partage'
 import type {
   Birthday, CalendarFeed, CelesteProposal, CelesteRules, Check, Domain, FinAccount, FinBudget, FinCategory, FinDca,
   FinEcheance, FinGroup, FinMerchantAlias, FinLoan, FinHolding, FinLabel, FinLine, FinNetworth, FinPlanned, FinResteAjustement, FinEnergieConso, FinTarget, FinTransaction, GospelQuiz, Habit, HabitLog, Idea, Layout,
@@ -212,7 +212,7 @@ export const donneesFinances = (s: HorizonState): Record<string, unknown> => Obj
 
 /** Valeurs affichées d'une ligne créée hors ligne, en attendant celles du serveur. */
 const DEFAUTS_LOCAUX: Partial<Record<Table, Record<string, unknown>>> = {
-  shopping_items: { section: null, category: null, checked: false, price_min: null, price_max: null, sort_order: 0 },
+  shopping_items: { section: null, category: null, checked: false, price_min: null, price_max: null, confort_min: null, confort_max: null, sort_order: 0 },
   habit_logs: { done: true },
 }
 
@@ -426,6 +426,11 @@ export const useHorizon = create<HorizonState>((set, get) => {
         tasks: tachesVisibles(get().tasks, vue), projects: projetsVisibles(get().projects, vue),
         layouts: [], checks: [], celesteProposals: [], propositionsAgenda: [],
       })
+      // Aperçu du propriétaire : il a tout chargé, on ne garde que les listes partagées. Le membre, lui, ne reçoit que cela de la base.
+      if (get().apercu) {
+        const l = listesVisibles(get().shoppingLists, get().shoppingItems, vue)
+        set({ shoppingLists: l.listes, shoppingItems: l.articles })
+      }
     }
     chargeEnLigne = true
     set({ horsLigne: false, donneesDu: new Date().toISOString() })
@@ -450,7 +455,7 @@ export const useHorizon = create<HorizonState>((set, get) => {
     const vue = vueCourante(get())
     if (!ecriturePermise(table, vue)) { set({ error: LECTURE_SEULE }); return null }
     // Un membre écrit dans les données du propriétaire (ex. une règle d'intitulé).
-    const user_id = vue && vue.member_id === moi ? vue.owner_id : moi
+    const user_id = vue && vue.member_id === moi && ecritChezLeProprietaire(table) ? vue.owner_id : moi
     // Petite action hors ligne : créée sur l'appareil (id choisi ici), envoyée au retour du réseau.
     const horsLigneCree = () => {
       const id = crypto.randomUUID()

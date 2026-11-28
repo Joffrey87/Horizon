@@ -101,4 +101,11 @@ describe('liste Courses', () => {
     expect(trouverListeCourses([l('Travaux'), l('courses')])?.name).toBe('courses')
     expect(trouverListeCourses([l('Travaux')])).toBeNull()
   })
+  it('prend la liste partagée en premier, puis la mienne, quand deux listes portent le nom', () => {
+    const c = (id: string, user_id: string, shared: boolean): ShoppingList => ({ ...l('Courses'), id, user_id, shared })
+    const [miennePrivee, sienneePartagee, miennePartagee] = [c('a', 'moi', false), c('b', 'elle', true), c('c', 'moi', true)]
+    expect(trouverListeCourses([miennePrivee, sienneePartagee], 'moi')?.id).toBe('b')
+    expect(trouverListeCourses([sienneePartagee, miennePartagee], 'moi')?.id).toBe('c')
+    expect(trouverListeCourses([c('d', 'elle', false), miennePrivee], 'moi')?.id).toBe('a')
+  })
 })

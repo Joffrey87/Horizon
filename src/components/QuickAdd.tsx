@@ -70,7 +70,7 @@ function Panneau({ onClose }: { onClose: () => void }) {
   const domaineTache = domainId || (projectId ? '' : repli)
   const nomDomaine = (id: string) => s.domains.find((d) => d.id === id)?.name ?? ''
 
-  const listeCourses = trouverListeCourses(s.shoppingLists)
+  const listeCourses = trouverListeCourses(s.shoppingLists, s.session?.user.id)
   const existants = useMemo(
     () => (listeCourses ? s.shoppingItems.filter((i) => i.list_id === listeCourses.id) : []),
     [s.shoppingItems, listeCourses])

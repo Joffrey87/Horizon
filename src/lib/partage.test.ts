@@ -4,7 +4,7 @@
 // ================================================================
 import { describe, it, expect } from 'vitest'
 import type { Partage, Project, Task } from './types'
-import { ecriturePermise, pageAccueil, projetsVisibles, routeAutorisee, tachesVisibles, vueActive } from './partage'
+import { ecriturePermise, ecritChezLeProprietaire, listesVisibles, pageAccueil, projetsVisibles, routeAutorisee, tachesVisibles, vueActive } from './partage'
 
 const partage = (over: Partial<Partage> = {}): Partage => ({
   id: 'p1', owner_id: 'joffrey', member_email: 'h@ex.fr', member_name: 'Honorine', member_id: 'honorine', actif: true,
@@ -53,5 +53,37 @@ describe('Temps partagé', () => {
     expect(tachesVisibles(t, partage({ temps_taches_masquees: false })).map((x) => x.id)).toEqual(['evt', 'tache'])
     const projets = [{ id: 'secret' }, { id: 'autre' }] as Project[]
     expect(projetsVisibles(projets, partage()).map((p) => p.id)).toEqual(['autre'])
+  })
+})
+
+describe('Listes partagées', () => {
+  const liste = (id: string, user_id: string, shared: boolean) => ({ id, user_id, name: id, recurrent: false, shared, sort_order: 0, created_at: '' })
+  const art = (id: string, list_id: string) => ({ id, list_id } as never)
+  it('l’onglet Listes ouvre la page et l’écriture dans shopping_*, sans ouvrir le reste', () => {
+    const p = partage({ onglets: ['listes'] })
+    expect(routeAutorisee('/verifications/listes', p)).toBe(true)
+    expect(routeAutorisee('/verifications', p)).toBe(false)
+    expect(routeAutorisee('/finances', p)).toBe(false)
+    expect(ecriturePermise('shopping_items', p)).toBe(true)
+    expect(ecriturePermise('shopping_lists', p)).toBe(true)
+    expect(ecriturePermise('fin_transactions', p)).toBe(false)
+    expect(pageAccueil(p)).toBe('/verifications/listes')
+  })
+  it('sans l’onglet Listes, ou partage non validé : lecture seule', () => {
+    expect(ecriturePermise('shopping_items', partage())).toBe(false)
+    expect(ecriturePermise('shopping_items', partage({ onglets: ['listes'], actif: false }))).toBe(false)
+  })
+  it('un membre écrit les listes sous son propre compte, le reste chez le propriétaire', () => {
+    expect(ecritChezLeProprietaire('shopping_items')).toBe(false)
+    expect(ecritChezLeProprietaire('shopping_lists')).toBe(false)
+    expect(ecritChezLeProprietaire('fin_labels')).toBe(true)
+  })
+  it('aperçu : seulement les listes partagées du propriétaire et leurs articles', () => {
+    const ls = [liste('courses', 'joffrey', true), liste('achats', 'joffrey', false), liste('hono', 'honorine', true)]
+    const as = [art('1', 'courses'), art('2', 'achats'), art('3', 'hono')]
+    const v = listesVisibles(ls, as, partage({ onglets: ['listes'] }))
+    expect(v.listes.map((l) => l.id)).toEqual(['courses'])
+    expect(v.articles.map((a) => a.id)).toEqual(['1'])
+    expect(listesVisibles(ls, as, partage()).listes).toEqual([])
   })
 })

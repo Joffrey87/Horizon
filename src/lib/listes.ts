@@ -1,0 +1,66 @@
+// ================================================================
+// Listes : prix, part « confort » et totaux (règles pures, testées dans listes.test.ts).
+//
+// Un article a un prix (ou une fourchette : price_min / price_max) et, dans une liste
+// « avec budget », la part de ce prix qui relève du confort (confort_min / confort_max).
+// Niveau d'une ligne : Essentiel si la part confort fait au plus 50 % du prix
+// (milieux des fourchettes), Confort au-delà.
+// ================================================================
+import type { ShoppingItem } from './types'
+
+export type Fourchette = { min: number; max: number }
+type Prix = Pick<ShoppingItem, 'price_min' | 'price_max'>
+type Confort = Pick<ShoppingItem, 'confort_min' | 'confort_max'>
+
+/** Fourchette (min ≤ max) de deux bornes optionnelles ; null si aucune. */
+export function fourchette(a: number | null | undefined, b: number | null | undefined): Fourchette | null {
+  const x = a ?? b ?? null
+  const y = b ?? a ?? null
+  if (x == null || y == null) return null
+  return { min: Math.min(x, y), max: Math.max(x, y) }
+}
+
+export const prixDe = (it: Prix) => fourchette(it.price_min, it.price_max)
+export const confortDe = (it: Confort) => fourchette(it.confort_min, it.confort_max)
+const milieu = (f: Fourchette | null) => (f ? (f.min + f.max) / 2 : 0)
+
+export type Niveau = 'essentiel' | 'confort'
+
+/** Essentiel tant que la part confort ≤ 50 % du prix (milieux). Sans prix, la part confort tient lieu de prix (elle est donc 100 %). */
+export function niveauLigne(it: Prix & Confort): Niveau {
+  const confort = milieu(confortDe(it))
+  if (confort <= 0) return 'essentiel'
+  const prix = milieu(prixDe(it))
+  return prix <= 0 ? 'confort' : confort / prix > 0.5 ? 'confort' : 'essentiel'
+}
+
+/** Fourchette utilisée dans les totaux d'une ligne : son prix, à défaut sa part confort. */
+export const montantLigne = (it: Prix & Confort): Fourchette | null => prixDe(it) ?? confortDe(it)
+
+export interface TotauxListe { essentiel: Fourchette; confort: Fourchette; total: Fourchette }
+
+/** Totaux par niveau de ligne (prix des lignes Essentiel / des lignes Confort) et total général. */
+export function totauxListe(items: (Prix & Confort)[]): TotauxListe {
+  const t: TotauxListe = { essentiel: { min: 0, max: 0 }, confort: { min: 0, max: 0 }, total: { min: 0, max: 0 } }
+  for (const it of items) {
+    const m = montantLigne(it)
+    if (!m) continue
+    const n = niveauLigne(it)
+    t[n].min += m.min; t[n].max += m.max
+    t.total.min += m.min; t.total.max += m.max
+  }
+  return t
+}
+
+const arrondi = (n: number) => Math.round(n * 100) / 100
+const eur = (n: number) => `${Number.isInteger(arrondi(n)) ? arrondi(n) : arrondi(n).toFixed(2).replace('.', ',')}`
+/** « 3 € » ou « 3–5 € » ; '' si rien. */
+export function texteFourchette(f: Fourchette | null): string {
+  if (!f || (f.min === 0 && f.max === 0)) return ''
+  return f.min === f.max ? `${eur(f.min)} €` : `${eur(f.min)}–${eur(f.max)} €`
+}
+
+/** La part confort dépasse-t-elle le prix (incohérent) ? Sans prix saisi, rien à comparer. */
+export function confortTropGrand(prix: Fourchette | null, confort: Fourchette | null): boolean {
+  return !!prix && !!confort && confort.max > prix.max
+}

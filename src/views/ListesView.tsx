@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Plus, Trash2, RotateCcw, Repeat, ListPlus, GripVertical, Pencil } from 'lucide-react'
-import { useHorizon } from '../lib/store'
+import { Plus, Trash2, RotateCcw, Repeat, ListPlus, GripVertical, Pencil, Users, Euro } from 'lucide-react'
+import { useHorizon, vueCourante } from '../lib/store'
 import type { ShoppingItem, ShoppingList, ShoppingSection } from '../lib/types'
 import { Card, Modal, EmptyState } from '../components/ui'
 import { trouverListeCourses } from '../lib/courses'
 import { useGlisserLateral } from '../lib/useGlisserLateral'
+import { confortTropGrand, fourchette, niveauLigne, texteFourchette, totauxListe } from '../lib/listes'
 
 const SECTIONS: { key: ShoppingSection; label: string }[] = [
   { key: 'alimentaire', label: 'Alimentaire' },
@@ -51,8 +52,22 @@ const nombre = (v: string): number | null => {
   return Number.isFinite(n) && n >= 0 ? n : null
 }
 
+/** Moi (en aperçu « Voir comme… », le compte regardé) et l'autre compte du foyer pour les listes, s'il existe (partage actif ouvrant « listes »). */
+function useFoyer(): { moi: string | null; partenaire: string | null } {
+  const s = useHorizon()
+  const vue = vueCourante(s)
+  const moi = vue && s.apercu ? vue.member_id : s.session?.user.id ?? null
+  if (!vue) {
+    // Propriétaire : le partenaire est le membre dont le partage actif ouvre « listes ».
+    const p = s.partages.find((x) => x.owner_id === moi && x.actif && x.member_id && x.onglets.includes('listes'))
+    return { moi, partenaire: p ? p.member_name || 'l’autre compte' : null }
+  }
+  return { moi, partenaire: vue.actif && vue.onglets.includes('listes') ? 'l’autre compte' : null }
+}
+
 export function ListesView() {
   const s = useHorizon()
+  const { moi, partenaire } = useFoyer()
   const lists = useMemo(
     () => [...s.shoppingLists].sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at)),
     [s.shoppingLists])
@@ -64,8 +79,8 @@ export function ListesView() {
   // sélection par défaut = la liste « Courses » (raccourci du caddie), sinon la 1re liste
   useEffect(() => {
     if (selectedId && lists.some((l) => l.id === selectedId)) return
-    setSelectedId((trouverListeCourses(lists) ?? lists[0])?.id ?? null)
-  }, [lists, selectedId])
+    setSelectedId((trouverListeCourses(lists, moi) ?? lists[0])?.id ?? null)
+  }, [lists, selectedId, moi])
 
   const selected = lists.find((l) => l.id === selectedId) ?? null
   const items = useMemo(
@@ -94,6 +109,7 @@ export function ListesView() {
                 }`}>
                 {l.recurrent && <Repeat size={12} className="shrink-0 text-ink-3" />}
                 <span className="truncate">{l.name}</span>
+                {l.shared && <Users size={12} className="shrink-0 text-ink-3" aria-label="Partagée" />}
               </button>
             ))}
             <button onClick={() => setCreating(true)} title="Nouvelle liste" aria-label="Nouvelle liste"
@@ -104,18 +120,18 @@ export function ListesView() {
 
           {/* Contenu de la liste sélectionnée */}
           <div className="min-w-0 flex-1">
-            {selected && <ListPanel list={selected} items={items} tab={tab} onTab={setTab} />}
+            {selected && <ListPanel list={selected} items={items} tab={tab} onTab={setTab} proprio={selected.user_id === moi} partenaire={partenaire} />}
           </div>
         </div>
       )}
 
-      {creating && <ListForm onClose={() => setCreating(false)} onCreated={setSelectedId} count={lists.length} />}
+      {creating && <ListForm onClose={() => setCreating(false)} onCreated={setSelectedId} count={lists.length} partenaire={partenaire} />}
     </div>
   )
 }
 
-function ListPanel({ list, items, tab, onTab }: {
-  list: ShoppingList; items: ShoppingItem[]; tab: string; onTab: (t: string) => void
+function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
+  list: ShoppingList; items: ShoppingItem[]; tab: string; onTab: (t: string) => void; proprio: boolean; partenaire: string | null
 }) {
   const s = useHorizon()
   const sections = sectionsDe(list, items)
@@ -127,6 +143,8 @@ function ListPanel({ list, items, tab, onTab }: {
   const tMin = reste.reduce((n, it) => n + (it.price_min ?? it.price_max ?? 0), 0)
   const tMax = reste.reduce((n, it) => n + (it.price_max ?? it.price_min ?? 0), 0)
   const totalTexte = tMax > 0 ? textePrix({ price_min: tMin, price_max: tMax }) : ''
+  const budget = !!list.avec_budget
+  const totaux = budget ? totauxListe(shown) : null
   const volet = useRef<HTMLDivElement>(null)
   const [edition, setEdition] = useState<ShoppingItem | null>(null)
   // Glisser-déposer (doigt ou souris) par la poignée : avant/après un article (même liste, même sous-liste ou une autre),
@@ -245,7 +263,8 @@ function ListPanel({ list, items, tab, onTab }: {
                 <button onClick={() => void s.update('shopping_items', it.id, { checked: !it.checked })}
                   className="flex flex-1 items-center gap-2.5 py-1 text-left">
                   <span className={`text-sm ${it.checked ? 'text-ink-3 line-through' : 'text-ink'}`}>{it.label}</span>
-                  {textePrix(it) && <span className="ml-auto shrink-0 text-xs tabular-nums text-ink-3">{textePrix(it)}</span>}
+                  {budget && niveauLigne(it) === 'confort' && <span className="ml-auto shrink-0 text-xs text-sun-soft">Confort</span>}
+                  {textePrix(it) && <span className={`${budget && niveauLigne(it) === 'confort' ? '' : 'ml-auto '}shrink-0 text-xs tabular-nums text-ink-3`}>{textePrix(it)}</span>}
                 </button>
               </li>
             ))}
@@ -258,13 +277,32 @@ function ListPanel({ list, items, tab, onTab }: {
   return (
     <div onWheel={surMolette} className={avecSous ? 'min-h-[70vh]' : undefined} onTouchStart={glisser.onTouchStart} onTouchEnd={glisser.onTouchEnd}>
     <Card className="!p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <div className="flex min-w-0 items-baseline gap-2">
           <h2 className="truncate font-semibold">{list.name}</h2>
           {shown.length > 0 && <span className="shrink-0 text-xs text-ink-3">{bought}/{shown.length}</span>}
           {totalTexte && <span className="shrink-0 text-xs text-ink-3" title="Estimation des articles non cochés">· ≈ {totalTexte}</span>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {proprio && partenaire && (
+            <button onClick={() => void s.update('shopping_lists', list.id, { shared: !list.shared })}
+              className={`flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs transition-colors hover:bg-panel-2 ${list.shared ? 'text-ink-2' : 'text-ink-3'}`}
+              title={list.shared ? `Partagée avec ${partenaire} : ne plus partager` : `Partager avec ${partenaire}`}>
+              <Users size={14} /> <span className="max-md:sr-only">{list.shared ? `Avec ${partenaire}` : 'Partager'}</span>
+            </button>
+          )}
+          {!proprio && list.shared && (
+            <span className="flex items-center gap-1.5 px-2 py-1 text-xs text-ink-3" title="Liste partagée : vous pouvez tous les deux la modifier">
+              <Users size={14} /> <span className="max-md:sr-only">Partagée</span>
+            </span>
+          )}
+          {proprio && (
+            <button onClick={() => void s.update('shopping_lists', list.id, { avec_budget: !budget })}
+              className={`btn-ghost p-1.5 ${budget ? '!border-sun/50 !text-sun-soft' : ''}`}
+              title={budget ? 'Budget par article : activé' : 'Activer le budget par article (Essentiel / Confort)'} aria-label="Budget par article" aria-pressed={budget}>
+              <Euro size={15} />
+            </button>
+          )}
           {!avecSous && (
             <button onClick={ajouterSousListe} className="btn-ghost p-1.5" title="Créer une sous-liste" aria-label="Créer une sous-liste">
               <ListPlus size={15} />
@@ -276,10 +314,12 @@ function ListPanel({ list, items, tab, onTab }: {
               <RotateCcw size={13} /> Décocher
             </button>
           )}
-          <button onClick={() => { if (confirm(`Supprimer la liste « ${list.name} » et tous ses articles ?`)) void s.remove('shopping_lists', list.id) }}
-            className="btn-ghost p-1.5" title="Supprimer la liste" aria-label="Supprimer la liste">
-            <Trash2 size={15} />
-          </button>
+          {proprio && (
+            <button onClick={() => { if (confirm(`Supprimer la liste « ${list.name} » et tous ses articles ?`)) void s.remove('shopping_lists', list.id) }}
+              className="btn-ghost p-1.5" title="Supprimer la liste" aria-label="Supprimer la liste">
+              <Trash2 size={15} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -308,26 +348,47 @@ function ListPanel({ list, items, tab, onTab }: {
         </>
       ) : articles(shown)}
 
-      {edition && <EditItem item={edition} onClose={() => setEdition(null)} />}
+      {totaux && totaux.total.max > 0 && (
+        <div className="mt-3 flex flex-wrap items-baseline justify-end gap-x-4 gap-y-0.5 border-t border-line pt-2 text-xs text-ink-3">
+          <span>Essentiel <span className="tabular-nums text-ink-2">{texteFourchette(totaux.essentiel) || '0 €'}</span></span>
+          <span>Confort <span className="tabular-nums text-sun-soft">{texteFourchette(totaux.confort) || '0 €'}</span></span>
+          <span className="text-sm text-ink">Total <span className="font-semibold tabular-nums">{texteFourchette(totaux.total)}</span></span>
+        </div>
+      )}
+      {edition && <EditItem item={edition} budget={budget} onClose={() => setEdition(null)} />}
       <AddItem list={list} section={avecSous && courant !== '' ? courant : null} count={items.length} />
     </Card>
     </div>
   )
 }
 
-function EditItem({ item, onClose }: { item: ShoppingItem; onClose: () => void }) {
+function EditItem({ item, budget, onClose }: { item: ShoppingItem; budget: boolean; onClose: () => void }) {
   const s = useHorizon()
+  const texte = (n: number | null | undefined) => n?.toString().replace('.', ',') ?? ''
   const [label, setLabel] = useState(item.label)
-  const [min, setMin] = useState(item.price_min?.toString().replace('.', ',') ?? '')
-  const [max, setMax] = useState(item.price_max?.toString().replace('.', ',') ?? '')
+  const [min, setMin] = useState(texte(item.price_min))
+  const [max, setMax] = useState(texte(item.price_max))
+  const [cMin, setCMin] = useState(texte(item.confort_min))
+  const [cMax, setCMax] = useState(texte(item.confort_max))
+  /** Deux bornes saisies → (bas, haut) ordonnés ; une seule → montant unique. */
+  const bornes = (x: string, y: string): [number | null, number | null] => {
+    let a = nombre(x), b = nombre(y)
+    if (a === null && b !== null) { a = b; b = null }
+    if (a !== null && b !== null && b < a) [a, b] = [b, a]
+    return [a, b === a ? null : b]
+  }
+  const [pA, pB] = bornes(min, max)
+  const [cA, cB] = bornes(cMin, cMax)
+  const trop = budget && confortTropGrand(fourchette(pA, pB), fourchette(cA, cB))
+  const apercuNiveau = budget && (cA !== null) ? niveauLigne({ price_min: pA, price_max: pB, confort_min: cA, confort_max: cB }) : null
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     const v = label.trim()
-    if (!v) return
-    let a = nombre(min), b = nombre(max)
-    if (a === null && b !== null) { a = b; b = null }
-    if (a !== null && b !== null && b < a) [a, b] = [b, a]
-    await s.update('shopping_items', item.id, { label: v, price_min: a, price_max: b === a ? null : b })
+    if (!v || trop) return
+    await s.update('shopping_items', item.id, {
+      label: v, price_min: pA, price_max: pB,
+      ...(budget ? { confort_min: cA, confort_max: cB } : {}),
+    })
     onClose()
   }
   return (
@@ -340,9 +401,24 @@ function EditItem({ item, onClose }: { item: ShoppingItem; onClose: () => void }
           <input value={max} onChange={(e) => setMax(e.target.value)} inputMode="decimal" placeholder="(fourchette)" className="field w-28" />
           <span>€</span>
         </div>
+        {budget && (
+          <div>
+            <div className="flex items-center gap-2 text-sm text-ink-2">
+              <input value={cMin} onChange={(e) => setCMin(e.target.value)} inputMode="decimal" placeholder="Confort" aria-label="Part confort" className="field w-24" />
+              <span>à</span>
+              <input value={cMax} onChange={(e) => setCMax(e.target.value)} inputMode="decimal" placeholder="(fourchette)" aria-label="Part confort, haut" className="field w-28" />
+              <span>€</span>
+            </div>
+            <p className={`mt-1 text-xs ${trop ? 'text-bad' : 'text-ink-3'}`}>
+              {trop ? 'La part confort dépasse le prix.'
+                : apercuNiveau === 'confort' ? <>Part du prix qui relève du confort · ligne <span className="text-sun-soft">Confort</span></>
+                : 'Part du prix qui relève du confort (Essentiel jusqu’à la moitié du prix)'}
+            </p>
+          </div>
+        )}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} className="btn-ghost px-4 py-2 text-sm">Annuler</button>
-          <button type="submit" className="btn-sun px-4 py-2 text-sm">Enregistrer</button>
+          <button type="submit" disabled={!!trop} className="btn-sun px-4 py-2 text-sm disabled:opacity-50">Enregistrer</button>
         </div>
       </form>
     </Modal>
@@ -375,16 +451,29 @@ function AddItem({ list, section, count }: { list: ShoppingList; section: string
   )
 }
 
-function ListForm({ onClose, onCreated, count }: { onClose: () => void; onCreated: (id: string) => void; count: number }) {
+const Case = ({ on, set, label, sous }: { on: boolean; set: (v: boolean) => void; label: string; sous?: string }) => (
+  <label className="flex items-start gap-2 text-sm text-ink-2">
+    <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)}
+      className="mt-0.5 accent-[color:var(--color-sun)]" />
+    <span>{label}{sous && <span className="block text-xs text-ink-3">{sous}</span>}</span>
+  </label>
+)
+
+function ListForm({ onClose, onCreated, count, partenaire }: { onClose: () => void; onCreated: (id: string) => void; count: number; partenaire: string | null }) {
   const s = useHorizon()
   const [name, setName] = useState('')
   const [recurrent, setRecurrent] = useState(false)
+  const [shared, setShared] = useState(false)
+  const [avecBudget, setAvecBudget] = useState(false)
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     const v = name.trim()
     if (!v) return
-    const row = await s.insert<ShoppingList>('shopping_lists', { name: v, recurrent, sort_order: count })
+    const row = await s.insert<ShoppingList>('shopping_lists', {
+      name: v, recurrent, sort_order: count,
+      ...(partenaire && shared ? { shared: true } : {}), ...(avecBudget ? { avec_budget: true } : {}),
+    })
     if (row) onCreated(row.id)
     onClose()
   }
@@ -394,11 +483,9 @@ function ListForm({ onClose, onCreated, count }: { onClose: () => void; onCreate
       <form onSubmit={save} className="space-y-3">
         <input required value={name} onChange={(e) => setName(e.target.value)} autoFocus
           placeholder="Nom de la liste (ex. Travaux)" className="field w-full" />
-        <label className="flex items-center gap-2 text-sm text-ink-2">
-          <input type="checkbox" checked={recurrent} onChange={(e) => setRecurrent(e.target.checked)}
-            className="accent-[color:var(--color-sun)]" />
-          Liste récurrente (4 rayons : alimentaire, bio, non-alimentaire)
-        </label>
+        <Case on={recurrent} set={setRecurrent} label="Liste récurrente (4 rayons : alimentaire, bio, non-alimentaire)" />
+        {partenaire && <Case on={shared} set={setShared} label={`Partager avec ${partenaire}`} sous="Vous la voyez et la modifiez tous les deux" />}
+        <Case on={avecBudget} set={setAvecBudget} label="Budget par article" sous="Un prix, une part confort et Essentiel / Confort sur chaque ligne" />
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} className="btn-ghost px-4 py-2 text-sm">Annuler</button>
           <button type="submit" className="btn-sun px-4 py-2 text-sm">Créer</button>

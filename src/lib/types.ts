@@ -348,6 +348,8 @@ export interface ShoppingList {
   name: string
   recurrent: boolean   // liste récurrente à 3 rayons (alimentaire/bio/non-alimentaire)
   sections?: string[] | null  // sous-listes (rayons) dans l'ordre ; null = rayons par défaut (récurrente) ou aucune
+  shared?: boolean            // partagée avec l'autre compte du foyer (modifiable par les deux ; le créateur seul la gère)
+  avec_budget?: boolean       // prix + part « confort » par article, Essentiel / Confort et totaux
   sort_order: number
   created_at: string
 }
@@ -362,6 +364,8 @@ export interface ShoppingItem {
   checked: boolean                 // acheté (coché, sans rayer)
   price_min: number | null         // prix, ou bas de la fourchette
   price_max: number | null         // haut de la fourchette ; null = prix unique
+  confort_min?: number | null      // part « confort » du prix (€), ou bas de la fourchette
+  confort_max?: number | null      // haut de la fourchette de la part confort ; null = montant unique
   sort_order: number
   created_at: string
 }
@@ -754,7 +758,7 @@ export interface Partage {
   member_name: string | null
   member_id: UUID | null       // relié quand le membre s'est inscrit (e-mail confirmé)
   actif: boolean               // validé par le propriétaire : rien n'est lisible avant
-  onglets: ('finances' | 'temps')[]
+  onglets: ('finances' | 'temps' | 'listes')[]
   finances_classer: boolean    // ranger les opérations (catégorie, titulaire, intitulé)
   temps_projets_masques: UUID[]
   temps_taches_masquees: boolean // Temps : évènements seulement

@@ -209,7 +209,10 @@ export function planifierAjout(
   return plan
 }
 
-/** La liste « Courses » de l'utilisateur (sans tenir compte de la casse ni des accents). */
-export function trouverListeCourses(listes: ShoppingList[]): ShoppingList | null {
-  return listes.find((l) => cleLibelle(l.name) === 'course') ?? null
+/** La liste « Courses » à utiliser. Avec des listes partagées, deux listes peuvent porter ce nom (la mienne, celle de l'autre compte) :
+ *  on prend d'abord la partagée (celle du foyer), puis la mienne, puis la première. */
+export function trouverListeCourses(listes: ShoppingList[], moi?: string | null): ShoppingList | null {
+  const candidates = listes.filter((l) => cleLibelle(l.name) === 'course')
+  const rang = (l: ShoppingList) => (l.shared ? 0 : 2) + (moi && l.user_id === moi ? 0 : 1)
+  return [...candidates].sort((a, b) => rang(a) - rang(b))[0] ?? null
 }
