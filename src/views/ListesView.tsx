@@ -247,7 +247,7 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
           <ul className="space-y-0.5">
             {g.items.map((it) => (
               <li key={it.id} data-item-id={it.id}
-                className={`group flex items-center gap-1 ${drag?.id === it.id ? 'opacity-40' : ''} ${
+                className={`group flex min-w-0 items-start gap-1 ${drag?.id === it.id ? 'opacity-40' : ''} ${
                   drag?.sur?.id === it.id ? (drag.sur.apres ? 'border-b-2 border-sun' : 'border-t-2 border-sun') : ''}`}>
                 <button type="button" aria-label="Déplacer" title="Glisser pour déplacer"
                   onPointerDown={(e) => debutDrag(e, it)} onPointerMove={bougeDrag} onPointerUp={finDrag} onPointerCancel={() => setDrag(null)}
@@ -261,9 +261,9 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
                   <Trash2 size={13} />
                 </button>
                 <button onClick={() => void s.update('shopping_items', it.id, { checked: !it.checked })}
-                  className="flex flex-1 items-center gap-2.5 py-1 text-left">
-                  <span className={`text-sm ${it.checked ? 'text-ink-3 line-through' : 'text-ink'}`}>{it.label}</span>
-                  <span className="ml-auto flex shrink-0 items-baseline gap-2">
+                  className="flex min-w-0 flex-1 flex-col gap-y-0.5 py-1 text-left md:flex-row md:flex-wrap md:items-baseline md:gap-x-2">
+                  <span className={`min-w-0 break-words text-sm md:flex-1 md:basis-40 ${it.checked ? 'text-ink-3 line-through' : 'text-ink'}`}>{it.label}</span>
+                  <span className="flex min-w-0 max-w-full flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 md:ml-auto">
                     {budget && niveauLigne(it) === 'confort' && <span className="text-xs text-sun-soft">Confort</span>}
                     {budget && texteFourchette(confortDe(it)) && (
                       <span className="text-xs tabular-nums text-sun-soft">{texteFourchette(confortDe(it))}</span>
@@ -283,10 +283,10 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
     <div onWheel={surMolette} className={avecSous ? 'min-h-[70vh]' : undefined} onTouchStart={glisser.onTouchStart} onTouchEnd={glisser.onTouchEnd}>
     <Card className="!p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="truncate font-semibold">{list.name}</h2>
-          {shown.length > 0 && <span className="shrink-0 text-xs text-ink-3">{bought}/{shown.length}</span>}
-          {totalTexte && <span className="shrink-0 text-xs text-ink-3" title="Estimation des articles non cochés">· ≈ {totalTexte}</span>}
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+          <h2 className="min-w-0 font-semibold">{list.name}</h2>
+          {shown.length > 0 && <span className="text-xs text-ink-3">{bought}/{shown.length}</span>}
+          {totalTexte && <span className="hidden text-xs text-ink-3 md:inline" title="Estimation des articles non cochés">· ≈ {totalTexte}</span>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {proprio && partenaire && (
@@ -326,6 +326,7 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
             </button>
           )}
         </div>
+        {totalTexte && <p className="w-full text-xs text-ink-3 md:hidden" title="Estimation des articles non cochés">≈ {totalTexte}</p>}
       </div>
 
       {avecSous ? (
@@ -354,7 +355,7 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
       ) : articles(shown)}
 
       {totaux && totaux.total.max > 0 && (
-        <div className="mt-3 flex flex-wrap items-baseline justify-end gap-x-4 gap-y-0.5 border-t border-line pt-2 text-xs text-ink-3">
+        <div className="mt-3 flex min-w-0 flex-wrap items-baseline justify-end gap-x-3 gap-y-0.5 border-t border-line pt-2 text-xs text-ink-3">
           <span>Essentiel <span className="tabular-nums text-ink-2">{texteFourchette(totaux.essentiel) || '0 €'}</span></span>
           <span>Confort <span className="tabular-nums text-sun-soft">{texteFourchette(totaux.confort) || '0 €'}</span></span>
           <span className="text-sm text-ink">Total <span className="font-semibold tabular-nums">{texteFourchette(totaux.total)}</span></span>
@@ -400,19 +401,19 @@ function EditItem({ item, budget, onClose }: { item: ShoppingItem; budget: boole
     <Modal open onClose={onClose} title="Modifier l’article">
       <form onSubmit={save} className="space-y-3">
         <input required value={label} onChange={(e) => setLabel(e.target.value)} autoFocus className="field w-full" />
-        <div className="flex items-center gap-2 text-sm text-ink-2">
-          <input value={min} onChange={(e) => setMin(e.target.value)} inputMode="decimal" placeholder="Prix" className="field w-24" />
-          <span>à</span>
-          <input value={max} onChange={(e) => setMax(e.target.value)} inputMode="decimal" placeholder="(fourchette)" className="field w-28" />
-          <span>€</span>
+        <div className="flex min-w-0 items-center gap-2 text-sm text-ink-2">
+          <input value={min} onChange={(e) => setMin(e.target.value)} inputMode="decimal" placeholder="Prix" className="field min-w-0 flex-1" />
+          <span className="shrink-0">à</span>
+          <input value={max} onChange={(e) => setMax(e.target.value)} inputMode="decimal" placeholder="(fourchette)" className="field min-w-0 flex-1" />
+          <span className="shrink-0">€</span>
         </div>
         {budget && (
           <div>
-            <div className="flex items-center gap-2 text-sm text-ink-2">
-              <input value={cMin} onChange={(e) => setCMin(e.target.value)} inputMode="decimal" placeholder="Confort" aria-label="Part confort" className="field w-24" />
-              <span>à</span>
-              <input value={cMax} onChange={(e) => setCMax(e.target.value)} inputMode="decimal" placeholder="(fourchette)" aria-label="Part confort, haut" className="field w-28" />
-              <span>€</span>
+            <div className="flex min-w-0 items-center gap-2 text-sm text-ink-2">
+              <input value={cMin} onChange={(e) => setCMin(e.target.value)} inputMode="decimal" placeholder="Confort" aria-label="Part confort" className="field min-w-0 flex-1" />
+              <span className="shrink-0">à</span>
+              <input value={cMax} onChange={(e) => setCMax(e.target.value)} inputMode="decimal" placeholder="(fourchette)" aria-label="Part confort, haut" className="field min-w-0 flex-1" />
+              <span className="shrink-0">€</span>
             </div>
             <p className={`mt-1 text-xs ${trop ? 'text-bad' : 'text-ink-3'}`}>
               {trop ? 'La part confort dépasse le prix.'
@@ -421,7 +422,7 @@ function EditItem({ item, budget, onClose }: { item: ShoppingItem; budget: boole
             </p>
           </div>
         )}
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} className="btn-ghost px-4 py-2 text-sm">Annuler</button>
           <button type="submit" disabled={!!trop} className="btn-sun px-4 py-2 text-sm disabled:opacity-50">Enregistrer</button>
         </div>
