@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { confortTropGrand, essentielDe, fourchette, montantLigne, niveauLigne, partsBarre, texteColonne, texteFourchette, totauxListe } from './listes'
+import { confortTropGrand, essentielDe, fourchette, montantLigne, niveauLigne, partConfortAmbre, partsBarre, texteColonne, texteFourchette, textePartConfort, totauxListe } from './listes'
 
 const l = (price_min: number | null, price_max: number | null, confort_min: number | null = null, confort_max: number | null = null) =>
   ({ price_min, price_max, confort_min, confort_max })
@@ -86,6 +86,19 @@ describe('affichage et cohérence', () => {
     expect(texteColonne(null)).toBe('—')
     expect(texteColonne({ min: 0, max: 0 })).toBe('—')
     expect(texteColonne({ min: 19, max: 19 })).toBe('19 €')
+    expect(textePartConfort({ min: 20, max: 20 })).toBe('(20 €)')
+    expect(textePartConfort({ min: 20, max: 30 })).toBe('(20–30 €)')
+    expect(textePartConfort(null)).toBe('—')
+    expect(textePartConfort({ min: 0, max: 0 })).toBe('—')
+  })
+  it('montant Part confort en ambre dès 50 % (milieux), pas en dessous', () => {
+    expect(partConfortAmbre({ min: 100, max: 100 }, { min: 49, max: 49 })).toBe(false)
+    expect(partConfortAmbre({ min: 100, max: 100 }, { min: 50, max: 50 })).toBe(true)
+    expect(partConfortAmbre({ min: 100, max: 100 }, { min: 51, max: 51 })).toBe(true)
+    expect(partConfortAmbre({ min: 80, max: 120 }, { min: 40, max: 60 })).toBe(true) // 50 / 100
+    expect(partConfortAmbre({ min: 100, max: 200 }, { min: 40, max: 100 })).toBe(false) // 70 / 150
+    expect(partConfortAmbre({ min: 180, max: 180 }, null)).toBe(false)
+    expect(partConfortAmbre(null, { min: 30, max: 40 })).toBe(true)
   })
   it('refuse une part confort supérieure au prix', () => {
     expect(confortTropGrand(fourchette(100, null), fourchette(120, null))).toBe(true)

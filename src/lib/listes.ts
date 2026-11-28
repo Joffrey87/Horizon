@@ -77,6 +77,22 @@ export function texteFourchette(f: Fourchette | null): string {
 /** Colonne de montant : « — » si la fourchette est vide ou nulle. */
 export const texteColonne = (f: Fourchette | null): string => texteFourchette(f) || '—'
 
+/** Part confort affichée : « (20 €) » ou « (20–30 €) » ; « — » sans parenthèses si rien ou 0. */
+export function textePartConfort(f: Fourchette | null): string {
+  const t = texteFourchette(f)
+  return t ? `(${t})` : '—'
+}
+
+/** Part confort ≥ 50 % du prix (milieux) ? À 50 % pile, oui (montant en ambre).
+ *  Distinct de niveauLigne, qui reste Essentiel tant que la part est ≤ 50 %.
+ *  Sans prix, la part confort tient lieu de prix (donc 100 %). */
+export function partConfortAmbre(prix: Fourchette | null, confort: Fourchette | null): boolean {
+  const c = milieu(confort)
+  if (c <= 0) return false
+  const p = milieu(prix)
+  return p <= 0 ? true : c / p >= 0.5
+}
+
 /** Parts de la barre (0–1), d'après les milieux des fourchettes. La barre d'une ligne
  *  représente 100 % de son propre prix (pas la comparaison aux autres lignes). */
 export function partsBarre(essentiel: Fourchette | null, confort: Fourchette | null): { essentiel: number; confort: number } {
