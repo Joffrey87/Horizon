@@ -1,12 +1,12 @@
 import { AlerteParking } from './AlerteParking'
 import { HeureExposant } from './HeureExposant'
-import { useContext, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { addDays, addMonths, format, getISODay, isToday, parseISO } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import { Plus, CheckCircle2, Circle, RotateCw, Layers, Star, Church, Check, X } from 'lucide-react'
 import { useHorizon } from '../../lib/store'
-import { compareTasksByTitleTime, iso, tasksForDay, recurrenceLabel, spanPart, birthdaysForDay, isMarketParkingDay, feastOnDay, extractEmojis, firstFridayOrSaturday, chosenMassForDay, todayIso, sansHeure } from '../../lib/logic'
+import { compareTasksByTitleTime, iso, tasksForDay, recurrenceLabel, spanPart, birthdaysForDay, isMarketParkingDay, feastOnDay, extractEmojis, firstFridayOrSaturday, chosenMassForDay, todayIso, sansHeure, voiesSemaine, compareBandes } from '../../lib/logic'
 import { couleurProjet } from '../../lib/projectIcons'
 import { IconeProjet } from '../../components/IconeProjet'
 import type { CelesteProposal, Step, Task } from '../../lib/types'
@@ -79,8 +79,19 @@ export function DayCell({ day, sansHoraire, onOpenDay, tint, ruban, rubanCouleur
   const rempla = remplaProposeOn(s.celesteProposals, dayIso)
   const all = [...tasksForDay(s.tasks, day)].sort(compareTasksByTitleTime)
   // Évènements multi-jours (vacances…) : bandes continues épinglées en haut ; le reste dans le flux.
-  const spans = all.filter((t) => spanPart(t, dayIso) !== 'single')
-    .sort((a, b) => (a.scheduled_date ?? '').localeCompare(b.scheduled_date ?? '') || a.id.localeCompare(b.id))
+  // La plus longue en haut. Vue Mois : chaque bande garde sa voie toute la semaine (voiesSemaine),
+  // une voie libre ce jour-là laisse un emplacement vide — pas de « brisure » d'un jour à l'autre.
+  const spans = all.filter((t) => spanPart(t, dayIso) !== 'single').sort(compareBandes)
+  const lundiIso = iso(addDays(day, 1 - getISODay(day)))
+  const voies = useMemo(() => (sansHoraire ? voiesSemaine(s.tasks, parseISO(lundiIso)) : null), [sansHoraire, s.tasks, lundiIso])
+  const rangees: (Task | null)[] = voies
+    ? spans.reduce<(Task | null)[]>((acc, t) => {
+        const v = voies.get(t.id) ?? acc.length
+        while (acc.length <= v) acc.push(null)
+        acc[v] = t
+        return acc
+      }, [])
+    : spans
   const list = all.filter((t) => spanPart(t, dayIso) === 'single')
   const steps = stepsForDay(s.steps, day)
   const birthdays = birthdaysForDay(s.birthdays, day)
@@ -148,15 +159,10 @@ export function DayCell({ day, sansHoraire, onOpenDay, tint, ruban, rubanCouleur
           </button>
         </div>
       </header>
-      {massLabel && !chosenMass && (
-        <button onClick={(e) => { e.stopPropagation(); openMassPicker(dayIso, massLabel) }} title="Choisir la messe"
-          className="mb-1 flex w-full items-center gap-1 rounded bg-[#a78bfa]/12 px-1 py-0.5 text-[10px] font-medium text-[#a78bfa] hover:bg-[#a78bfa]/20">
-          <Church size={9} className="shrink-0" /><span className="truncate">Messe · {massLabel}</span>
-        </button>
-      )}
-      {spans.length > 0 && (
+      {rangees.length > 0 && (
         <div className="mb-1 space-y-0.5" onClick={(e) => e.stopPropagation()}>
-          {spans.map((t) => {
+          {rangees.map((t, i) => {
+            if (!t) return <div key={`vide-${i}`} aria-hidden className="h-5" />
             const domain = s.domains.find((d) => d.id === (t.domain_id ?? s.projects.find((p) => p.id === t.project_id)?.domain_id))
             const fill = domain?.color ?? EVENT_DEFAULT_COLOR
             const part = spanPart(t, dayIso)
@@ -248,6 +254,13 @@ export function DayCell({ day, sansHoraire, onOpenDay, tint, ruban, rubanCouleur
             )
           })}
         </div>
+      )}
+      {/* Messe de dévotion APRÈS les bandes : sinon elle les décale d'une ligne ces jours-là. */}
+      {massLabel && !chosenMass && (
+        <button onClick={(e) => { e.stopPropagation(); openMassPicker(dayIso, massLabel) }} title="Choisir la messe"
+          className="mb-1 flex w-full items-center gap-1 rounded bg-[#a78bfa]/12 px-1 py-0.5 text-[10px] font-medium text-[#a78bfa] hover:bg-[#a78bfa]/20">
+          <Church size={9} className="shrink-0" /><span className="truncate">Messe · {massLabel}</span>
+        </button>
       )}
       {rempla && <RemplaChip p={rempla} />}
       {isMarketParkingDay(s.tasks, day) && <div className="mb-1" onClick={(e) => e.stopPropagation()}><AlerteParking jour={dayIso} /></div>}

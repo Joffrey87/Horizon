@@ -110,6 +110,42 @@ export function spanPart(t: Task, dayIso: string): 'single' | 'start' | 'middle'
   return 'middle'
 }
 
+/** Durée totale (en jours) d'un évènement multi-jours. */
+const dureeBande = (t: Task) => differenceInCalendarDays(parseISO(t.end_date!), parseISO(t.scheduled_date!))
+
+/**
+ * Voies des évènements multi-jours d'une semaine (lundi → dimanche) : la plus longue en haut (voie 0),
+ * puis par date de début, puis id ; chacune prend la plus petite voie libre sur ses jours de la semaine.
+ * Une bande garde ainsi la même hauteur d'un bout à l'autre de la semaine (pas de « brisure »).
+ */
+export function voiesSemaine(taches: Task[], lundi: Date): Map<string, number> {
+  const jours = Array.from({ length: 7 }, (_, i) => addDays(lundi, i))
+  const bandes = new Map<string, { t: Task; jours: number[] }>()
+  jours.forEach((j, i) => {
+    const jIso = iso(j)
+    for (const t of tasksForDay(taches, j)) {
+      if (spanPart(t, jIso) === 'single') continue
+      const b = bandes.get(t.id)
+      if (b) b.jours.push(i); else bandes.set(t.id, { t, jours: [i] })
+    }
+  })
+  const ordre = [...bandes.values()].sort((a, b) => dureeBande(b.t) - dureeBande(a.t)
+    || a.t.scheduled_date!.localeCompare(b.t.scheduled_date!) || a.t.id.localeCompare(b.t.id))
+  const occupees: Set<number>[] = jours.map(() => new Set())
+  const voies = new Map<string, number>()
+  for (const { t, jours: js } of ordre) {
+    let v = 0
+    while (js.some((i) => occupees[i]!.has(v))) v++
+    for (const i of js) occupees[i]!.add(v)
+    voies.set(t.id, v)
+  }
+  return voies
+}
+
+/** Tri des bandes d'un seul jour (Accueil) : la plus longue d'abord. */
+export const compareBandes = (a: Task, b: Task) => dureeBande(b) - dureeBande(a)
+  || (a.scheduled_date ?? '').localeCompare(b.scheduled_date ?? '') || a.id.localeCompare(b.id)
+
 /** Bascule de journée « perso » à 4h du matin : renvoie le seuil courant.
  *  Une tâche faite avant ce seuil est considérée comme d'un jour révolu. */
 export function dayCutoff(now = new Date()): Date {

@@ -10,7 +10,7 @@ import {
   fmtMinutes, hasMaintainedMasses, isLineValid, isMarketParkingDay, isObligationDay, iso,
   lastControlHoursPeriodEnd, lineTotal, massFitsShift, massesInfoUrl, parseShift, estGardeTravail, notesGarde,
   misselDayName, proposeControlHours, revisionWeek, quadrant, recurrenceDueOn, recurrenceLabel, spanPart, tasksForDay,
-  titreAvecHeure, tripLocationOn, workShiftOn, worksOn,
+  titreAvecHeure, tripLocationOn, workShiftOn, worksOn, voiesSemaine,
 } from './logic'
 
 // ---- fabriques minimales ------------------------------------------------
@@ -469,5 +469,29 @@ describe('titreAvecHeure', () => {
   })
   it('laisse un titre sans heure', () => {
     expect(titreAvecHeure('Congés', 600)).toBe('Congés')
+  })
+})
+
+describe('voiesSemaine', () => {
+  const lundi = new Date(2026, 10, 30) // lundi 30 nov. 2026
+  it('la plus longue en haut, la même voie toute la semaine', () => {
+    const alsace = task({ id: 'alsace', scheduled_date: '2026-12-03', end_date: '2026-12-06', is_task: false })
+    const court = task({ id: 'court', scheduled_date: '2026-12-04', end_date: '2026-12-05', is_task: false })
+    const avant = task({ id: 'avant', scheduled_date: '2026-11-30', end_date: '2026-12-01', is_task: false })
+    const v = voiesSemaine([court, alsace, avant], lundi)
+    expect(v.get('alsace')).toBe(0)
+    expect(v.get('court')).toBe(1)
+    // ne chevauche pas Alsace : reprend la voie 0
+    expect(v.get('avant')).toBe(0)
+  })
+  it('compte la durée totale, pas seulement la partie visible', () => {
+    const longue = task({ id: 'longue', scheduled_date: '2026-11-20', end_date: '2026-12-01', is_task: false })
+    const moyenne = task({ id: 'moyenne', scheduled_date: '2026-11-30', end_date: '2026-12-04', is_task: false })
+    const v = voiesSemaine([moyenne, longue], lundi)
+    expect(v.get('longue')).toBe(0)
+    expect(v.get('moyenne')).toBe(1)
+  })
+  it("ignore les évènements d'un seul jour", () => {
+    expect(voiesSemaine([task({ scheduled_date: '2026-12-02' })], lundi).size).toBe(0)
   })
 })
