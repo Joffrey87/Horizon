@@ -84,6 +84,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const dayKey = useDayKey()
   const [capture, setCapture] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  // Bureau : la barre latérale est rentrée à gauche et ressort quand la souris approche du bord (ou au clavier).
+  const [survolMenu, setSurvolMenu] = useState(false)
   const [autresOuvert, setAutresOuvert] = useState(false)
   const signOut = useHorizon((s) => s.signOut)
   const error = useHorizon((s) => s.error)
@@ -151,8 +153,12 @@ export function Shell({ children }: { children: ReactNode }) {
       </div>
 
       {/* ---- Barre latérale (style options 1/3) ---- */}
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-52 flex-col border-r border-line bg-panel
-        transition-transform lg:sticky lg:top-0 lg:h-dvh pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] lg:shrink-0 lg:self-start lg:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      {/* Bureau : bande invisible au bord gauche ; la souris qui s'en approche fait ressortir le menu. */}
+      <div aria-hidden className="fixed inset-y-0 left-0 z-40 hidden w-2 lg:block" onMouseEnter={() => setSurvolMenu(true)} />
+      <aside onMouseLeave={() => setSurvolMenu(false)} onFocus={() => setSurvolMenu(true)}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSurvolMenu(false) }}
+        className={`fixed inset-y-0 left-0 z-40 flex w-52 flex-col border-r border-line bg-panel
+        transition-transform duration-200 pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] ${menuOpen || survolMenu ? 'translate-x-0 lg:shadow-2xl lg:shadow-black/60' : '-translate-x-full'}`}>
         <div className="flex items-center gap-1 px-5 py-5">
           <Link to={accueil} onClick={() => setMenuOpen(false)}
             className="flex items-center gap-3 transition-opacity hover:opacity-80"
