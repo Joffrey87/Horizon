@@ -207,10 +207,16 @@ export function DayCell({ day, sansHoraire, onOpenDay, tint, ruban, rubanCouleur
               const joursDepuisTitre = Math.round((day.getTime() - debutTitre.getTime()) / 864e5)
               const joursTitre = Math.max(1, Math.ceil(sansHeure(t.title).length / 20))
               const fine = !t.location?.trim() && !(joursDepuisTitre >= 0 && joursDepuisTitre < joursTitre)
+              // Dernier jour épais avant la barre fine : le bord droit descend en courbe douce (dans la gouttière)
+              // jusqu'à l'épaisseur de la barre fine (5 px en haut et en bas), au lieu d'un saut net.
+              const versFine = !fine && openRight && !t.location?.trim() && joursDepuisTitre + 1 >= joursTitre
+              const adoucir = versFine
+                ? 'polygon(0 0, calc(100% - 26px) 0, calc(100% - 16px) 0.6px, calc(100% - 9px) 2px, calc(100% - 4px) 3.6px, 100% 5px, 100% 15px, calc(100% - 4px) 16.4px, calc(100% - 9px) 18px, calc(100% - 16px) 19.4px, calc(100% - 26px) 100%, 0 100%)'
+                : undefined
               return (
                 <div key={t.id} className="relative h-5">
                   <button {...drag} onClick={edit} title={t.title} className={`absolute block ${fine ? 'inset-y-[5px]' : 'inset-y-0'}`}
-                    style={{ left: 0, right: openRight ? -9 : 0, background: `${fill}c2`, ...rad }} />
+                    style={{ left: 0, right: openRight ? -9 : 0, background: `${fill}c2`, clipPath: adoucir, ...rad }} />
                   {debutLigne && (
                     <span className={`pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center overflow-hidden whitespace-nowrap px-1.5 text-[9px] font-medium leading-none text-ink ${vacation ? 'line-through' : ''}`}
                       style={{ width: `calc(${n * 100}% + ${(n - 1) * 9}px)` }}>
