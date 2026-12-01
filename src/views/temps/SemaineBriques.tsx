@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { addMonths, eachDayOfInterval, endOfWeek, format, isToday, parseISO, startOfWeek } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { APlanifier } from './APlanifier'
+import { APlanifier, useLargeurAPlanifier } from './APlanifier'
 import { AlerteParking } from './AlerteParking'
 import { PX_DEMI_HEURE, PositionsCtx, briqueEnCours, cleBrique, usePositionsBriques } from './positionsBriques'
 import { Church, Layers, Circle, CheckCircle2, Plane, Headset } from 'lucide-react'
@@ -28,8 +28,8 @@ import { RemplaChip } from './DayCell'
 
 type Niveau = 0 | 1 | 2
 
-/** Bureau : une colonne « À planifier » à gauche, puis les 7 jours. */
-const COLONNES_BUREAU = 'grid-cols-[minmax(0,1fr)_repeat(7,minmax(0,1.08fr))]'
+/** Bureau : une colonne « À planifier » à gauche (largeur réglable), puis les 7 jours. */
+const colonnesBureau = (largeur: number) => `${largeur}px repeat(7, minmax(0, 1fr))`
 const FOND = '#1b1611'
 const VIOLET = '#a78bfa'
 
@@ -39,6 +39,7 @@ export function SemaineBriques({ anchor, onEdit, onCreate, onStep, onMove, onOpe
 }) {
   const s = useHorizon()
   const positionsBriques = usePositionsBriques()
+  const [largeur, setLargeur] = useLargeurAPlanifier()
   const telephone = useMediaQuery('(max-width: 767px)')
   const mode: ModeSemaine = telephone ? 'telephone' : 'bureau'
   const jours = useMemo(() => {
@@ -71,9 +72,10 @@ export function SemaineBriques({ anchor, onEdit, onCreate, onStep, onMove, onOpe
     <Card className="flex min-h-0 min-w-0 flex-1 flex-col !border-line-2/60 !bg-transparent !p-2 max-md:!p-1">
       {telephone && <BandeauxSemaine jours={jours} tel onEdit={onEdit} />}
       <div ref={defile} className="min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-width:none]">
-        <div className={`grid min-h-full ${telephone ? 'grid-cols-3 gap-1' : `${COLONNES_BUREAU} gap-x-2 gap-y-0`}`}
-          style={telephone ? { gridTemplateRows: 'repeat(2, minmax(min-content, 1fr))' } : { gridTemplateRows: 'auto auto 1fr' }}>
-          {!telephone && <APlanifier semaine={iso(jours[0]!)} />}
+        <div className={`grid min-h-full ${telephone ? 'grid-cols-3 gap-1' : 'gap-x-2 gap-y-0'}`}
+          style={telephone ? { gridTemplateRows: 'repeat(2, minmax(min-content, 1fr))' } : { gridTemplateRows: 'auto auto 1fr', gridTemplateColumns: colonnesBureau(largeur) }}>
+          {!telephone && <APlanifier periode={`semaine:${iso(jours[0]!)}`} titrePeriode="Cette semaine" largeur={largeur} onLargeur={setLargeur}
+            style={{ gridColumn: 1, gridRow: '1 / span 3' }} />}
           {/* Évènements sur plusieurs jours (ex. « Anglais EAO ») : sous les jours de travail, au-dessus des évènements de chaque jour. */}
           {!telephone && <div className="pointer-events-none relative z-10" style={{ gridColumn: '2 / -1', gridRow: 2 }}><BandeauxSemaine jours={jours} tel={false} onEdit={onEdit} /></div>}
           {affiches.map((jour, i) => (

@@ -14,9 +14,14 @@ import { avecSources, notesVisibles } from '../lib/semaine'
 import type { Task } from '../lib/types'
 
 /** Une tâche est ancrée à un projet OU librement à un domaine (jamais nulle part). */
-export function TaskForm({ open, task, defaultDate, defaultIsTask = false, defaultImportance = null, defaultUrgence = null, onClose }: {
+export function TaskForm({ open, task, defaultDate, defaultIsTask = false, defaultImportance = null, defaultUrgence = null, modele, onCree, onClose }: {
   open: boolean; task: Task | null; defaultDate?: string
-  defaultIsTask?: boolean; defaultImportance?: number | null; defaultUrgence?: number | null; onClose: () => void
+  defaultIsTask?: boolean; defaultImportance?: number | null; defaultUrgence?: number | null
+  /** Création pré-remplie (élément glissé depuis « À planifier ») : intitulé, et les infos qu'il a gardées. */
+  modele?: Partial<Task>
+  /** Appelé une fois la nouvelle tâche créée (l'élément quitte alors sa liste). */
+  onCree?: () => void
+  onClose: () => void
 }) {
   const s = useHorizon()
   const [form, setForm] = useState<Record<string, unknown> | null>(null)
@@ -27,25 +32,27 @@ export function TaskForm({ open, task, defaultDate, defaultIsTask = false, defau
 
   if (!open) return null
 
-  const initDur = decomposerDuree(task?.duration_min)
+  const initDur = decomposerDuree((task ?? modele)?.duration_min)
 
+  // Valeurs de départ : la tâche modifiée, sinon le modèle d'une création pré-remplie.
+  const src: Partial<Task> | null = task ?? modele ?? null
   const current = (form ?? {
-    title: task?.title ?? '',
-    anchor: task?.project_id ? `p:${task.project_id}` : `d:${task?.domain_id ?? s.domains[0]?.id ?? ''}`,
-    scheduled_date: task?.scheduled_date ?? defaultDate ?? '',
+    title: src?.title ?? '',
+    anchor: src?.project_id ? `p:${src.project_id}` : `d:${src?.domain_id ?? s.domains[0]?.id ?? ''}`,
+    scheduled_date: src?.scheduled_date ?? defaultDate ?? '',
     dur_value: initDur.value,
     dur_unit: initDur.unit,
-    end_date: task?.end_date ?? '',
-    is_task: task?.is_task ?? defaultIsTask,
-    importance: task?.importance ?? defaultImportance,
-    urgence: task?.urgence ?? defaultUrgence,
-    is_recurring: task?.is_recurring ?? false,
-    recur_kind: task?.recurrence_rule?.split(':')[0] ?? 'weekly',
-    recur_days: task?.recurrence_rule?.startsWith('weekly') ? (task.recurrence_rule.split(':')[1] ?? '') : '1',
-    recur_dom: task?.recurrence_rule?.startsWith('monthly') ? (task.recurrence_rule.split(':')[1] ?? '1') : '1',
-    notable: task?.notable ?? false,
-    location: task?.location ?? '',
-    notes: task?.notes ?? '',
+    end_date: src?.end_date ?? '',
+    is_task: src?.is_task ?? defaultIsTask,
+    importance: src?.importance ?? defaultImportance,
+    urgence: src?.urgence ?? defaultUrgence,
+    is_recurring: src?.is_recurring ?? false,
+    recur_kind: src?.recurrence_rule?.split(':')[0] ?? 'weekly',
+    recur_days: src?.recurrence_rule?.startsWith('weekly') ? (src.recurrence_rule.split(':')[1] ?? '') : '1',
+    recur_dom: src?.recurrence_rule?.startsWith('monthly') ? (src.recurrence_rule.split(':')[1] ?? '1') : '1',
+    notable: src?.notable ?? false,
+    location: src?.location ?? '',
+    notes: src?.notes ?? '',
   }) as FormTache & Record<string, unknown>
   const setF = (k: string, v: unknown) => setForm({ ...current, [k]: v })
   const close = () => { setForm(null); setCopieDate(null); setLieuOuvert(null); onClose() }
@@ -63,7 +70,10 @@ export function TaskForm({ open, task, defaultDate, defaultIsTask = false, defau
     e.preventDefault()
     const values = valeursTache(current)
     if (task) await s.update('tasks', task.id, values)
-    else await s.insert('tasks', { ...values, status: 'a_faire' })
+    else {
+      const cree = await s.insert('tasks', { ...values, status: 'a_faire' })
+      if (cree) onCree?.()
+    }
     close()
   }
 

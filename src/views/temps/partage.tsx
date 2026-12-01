@@ -3,7 +3,8 @@ import { createContext } from 'react'
 import { iso } from '../../lib/logic'
 import type { CelesteProposal, Step } from '../../lib/types'
 
-export type Kind = 'task' | 'step' | 'objective'
+/** `liste` : élément glissé depuis la colonne « À planifier » (son `id` porte la liste et l'élément, voir aPlanifier.ts). */
+export type Kind = 'task' | 'step' | 'objective' | 'liste'
 
 // Couleur de repli pour un évènement multi-jours sans domaine (ex. vacances) : un teal « détente ».
 export const EVENT_DEFAULT_COLOR = '#46b3a9'

@@ -49,12 +49,12 @@ export function Dashboard() {
   // Case du jour (calendrier) embarquée sur l'accueil : édition/création de tâches.
   const [editing, setEditing] = useState<Task | null>(null)
   const [createDate, setCreateDate] = useState<string | null>(null)
-  const handleDayMove = (kind: 'task' | 'step' | 'objective', id: string, dayIso: string, copier = false) => {
+  const handleDayMove = (kind: 'task' | 'step' | 'objective' | 'liste', id: string, dayIso: string, copier = false) => {
     const source = kind === 'task' ? s.tasks.find((t) => t.id === id) : undefined
     if (copier && source) void s.insert('tasks', copieDeTache(source, dayIso))
     else if (kind === 'task') void s.update('tasks', id, { scheduled_date: dayIso })
     else if (kind === 'step') void s.update('steps', id, { scheduled_date: dayIso })
-    else void s.update('objectives', id, { target_date: dayIso })
+    else if (kind === 'objective') void s.update('objectives', id, { target_date: dayIso })
   }
 
   const lastFocusReview = s.reviews.find((r) => (r.kind === 'confirmation' || r.kind === 'hebdo') && r.completed)

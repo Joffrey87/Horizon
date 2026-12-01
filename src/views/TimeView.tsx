@@ -11,6 +11,8 @@ import { AgendaPropositions } from '../components/AgendaPropositions'
 import type { Step, Task } from '../lib/types'
 
 import { MassPickCtx, type Kind, type MoveFn } from './temps/partage'
+import { APlanifier, elementListe, majListe, useLargeurAPlanifier } from './temps/APlanifier'
+import { decoderGlisse, tacheDepuisElement, type SourceListe } from '../lib/aPlanifier'
 import { MassPicker } from './temps/MassPicker'
 import { DayCell } from './temps/DayCell'
 import { SemaineBriques } from './temps/SemaineBriques'
@@ -56,6 +58,8 @@ export function TimeView() {
   const [focus, setFocus] = useState<Date | null>(() => (dateDemandee ? parseISO(dateDemandee) : null))
   const [editing, setEditing] = useState<Task | null>(null)
   const [createDate, setCreateDate] = useState<string | null>(null)
+  // Élément de « À planifier » déposé sur un jour : fenêtre de création pré-remplie ; créé, il quitte sa liste.
+  const [depot, setDepot] = useState<{ source: SourceListe; id: string; modele: Partial<Task> } | null>(null)
   const [openStep, setOpenStep] = useState<Step | null>(null)
   // Journée ouverte : portée par l'historique (location.state), pour que « retour » (geste ou bouton
   // du téléphone) ferme la journée et ramène sur la vue calendrier d'où l'on vient.
@@ -104,6 +108,12 @@ export function TimeView() {
   // Déplacer un item : on ne change que la date (l'échéance n'est plus éditée
   // dans le formulaire : plus de contrôle ni de formulaire forcé au dépôt).
   const handleMove = (kind: Kind, id: string, dayIso: string, copier = false) => {
+    if (kind === 'liste') {
+      const g = decoderGlisse(id)
+      const el = g ? elementListe(g.source, g.id) : null
+      if (g && el) { setEditing(null); setCreateDate(null); setDepot({ source: g.source, id: g.id, modele: tacheDepuisElement(el, dayIso) }) }
+      return
+    }
     if (kind === 'task') {
       const t = s.tasks.find((x) => x.id === id)
       // Ctrl + glisser : copie indépendante (rien ne bouge, pas de contrôle d'échéance).
@@ -135,7 +145,7 @@ export function TimeView() {
     }
   }
 
-  const closeTask = () => { setEditing(null); setCreateDate(null) }
+  const closeTask = () => { setEditing(null); setCreateDate(null); setDepot(null) }
   const common = lecture
     ? { onEdit: () => {}, onCreate: () => {}, onStep: () => {}, onMove: () => {} }
     : { onEdit: setEditing, onCreate: setCreateDate, onStep: setOpenStep, onMove: handleMove }
@@ -218,8 +228,9 @@ export function TimeView() {
 
       {massPick && <MassPicker pick={massPick} onClose={() => setMassPick(null)} />}
 
-      <TaskForm open={!lecture && (editing !== null || createDate !== null)} task={editing}
-        defaultDate={createDate ?? undefined}
+      <TaskForm open={!lecture && (editing !== null || createDate !== null || depot !== null)} task={editing}
+        defaultDate={createDate ?? undefined} modele={depot?.modele}
+        onCree={depot ? () => { const d = depot; void majListe(d.source, (l) => l.filter((x) => x.id !== d.id)) } : undefined}
         onClose={closeTask} />
 
       {openStep && <StepTasksModal step={openStep} onEditTask={setEditing} onClose={() => setOpenStep(null)} />}
@@ -265,9 +276,16 @@ function FourWeeks({ anchor, focus, fenetre, onOpenDay, onEdit, onCreate, onStep
   // ruban « → Mois » : le passage d'un mois à l'autre se voit sans rien griser.
 
   const marge = margeMois(weeks)
+  // Colonne « À planifier » à gauche : liste commune + liste du mois affiché (largeur réglable).
+  const [largeur, setLargeur] = useLargeurAPlanifier()
+  const moisCle = format(anchor, 'yyyy-MM')
+  const titreMois = format(anchor, 'LLLL', { locale: fr })
 
   return (
-    <>
+    <div className="flex h-full gap-2 pl-2">
+      <APlanifier periode={`mois:${moisCle}`} titrePeriode={titreMois} largeur={largeur} onLargeur={setLargeur}
+        style={{ width: largeur, flexShrink: 0 }} />
+      <div className="h-full min-w-0 flex-1">
       {/* Les lignes ont la même hauteur, sauf celle dont le contenu en demande plus :
           elle prend ce qu'il lui faut, les autres se partagent le reste. Tous les
           évènements restent visibles (le défilement n'est qu'un dernier recours). */}
@@ -295,7 +313,8 @@ function FourWeeks({ anchor, focus, fenetre, onOpenDay, onEdit, onCreate, onStep
           )
         })}
       </div>
-    </>
+      </div>
+    </div>
   )
 }
 
