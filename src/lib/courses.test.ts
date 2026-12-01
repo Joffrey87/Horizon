@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import type { ShoppingItem, ShoppingList } from './types'
 import {
-  classerArticle, decouperArticles, planifierAjout, rayonPourArticle, trouverListeCourses, cleRayon, rayonDeCle,
+  lienPropre, classerArticle, decouperArticles, planifierAjout, rayonPourArticle, trouverListeCourses, cleRayon, rayonDeCle,
 } from './courses'
 
 const item = (label: string, section: ShoppingItem['section'], over: Partial<ShoppingItem> = {}): ShoppingItem => ({
@@ -107,5 +107,17 @@ describe('liste Courses', () => {
     expect(trouverListeCourses([miennePrivee, sienneePartagee], 'moi')?.id).toBe('b')
     expect(trouverListeCourses([sienneePartagee, miennePartagee], 'moi')?.id).toBe('c')
     expect(trouverListeCourses([c('d', 'elle', false), miennePrivee], 'moi')?.id).toBe('a')
+  })
+})
+
+describe('lienPropre (lien d’un article)', () => {
+  it('complète une adresse sans protocole', () => {
+    expect(lienPropre('www.exemple.fr/produit')).toBe('https://www.exemple.fr/produit')
+    expect(lienPropre('  http://exemple.fr ')).toBe('http://exemple.fr/')
+  })
+  it('refuse le vide, les autres protocoles et le texte libre', () => {
+    expect(lienPropre('   ')).toBeNull()
+    expect(lienPropre('javascript:alert(1)')).toBeNull()
+    expect(lienPropre('pas un lien')).toBeNull()
   })
 })

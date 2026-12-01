@@ -216,3 +216,14 @@ export function trouverListeCourses(listes: ShoppingList[], moi?: string | null)
   const rang = (l: ShoppingList) => (l.shared ? 0 : 2) + (moi && l.user_id === moi ? 0 : 1)
   return [...candidates].sort((a, b) => rang(a) - rang(b))[0] ?? null
 }
+
+/** Lien saisi → adresse http(s) complète (« www.x.fr » → « https://www.x.fr/ ») ; null si vide ou autre protocole. */
+export function lienPropre(v: string): string | null {
+  const t = v.trim()
+  if (!t) return null
+  const avec = /^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`
+  try {
+    const u = new URL(avec)
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.includes('.') ? u.href : null
+  } catch { return null }
+}

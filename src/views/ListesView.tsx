@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Plus, Trash2, RotateCcw, Repeat, ListPlus, GripVertical, Users, Euro, Check } from 'lucide-react'
+import { Plus, Trash2, RotateCcw, Repeat, ListPlus, GripVertical, Users, Euro, Check, StickyNote, ExternalLink } from 'lucide-react'
 import { useHorizon, vueCourante } from '../lib/store'
 import type { ShoppingItem, ShoppingList, ShoppingSection } from '../lib/types'
 import { Card, Modal, EmptyState } from '../components/ui'
-import { trouverListeCourses } from '../lib/courses'
+import { lienPropre, trouverListeCourses } from '../lib/courses'
 import { useGlisserLateral } from '../lib/useGlisserLateral'
 import { confortDe, confortTropGrand, essentielDe, fourchette, montantLigne, niveauLigne, partConfortAmbre, partsBarre, texteColonne, textePartConfort, totauxListe } from '../lib/listes'
 import type { Fourchette } from '../lib/listes'
@@ -297,6 +297,15 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
                   </div>
                   <span className={`min-w-0 flex-1 py-1 ${budget ? 'md:col-start-3 md:row-start-1' : 'flex items-baseline justify-between gap-2'}`}>
                     <span className={`min-w-0 break-words text-sm ${it.checked ? 'text-ink-3 line-through' : budget && partConfortAmbre(montantLigne(it), confortDe(it)) ? 'text-sun-soft' : 'text-ink'}`}>{it.label}</span>
+                    {(it.note || it.link) && (
+                      <span className="ml-1.5 inline-flex shrink-0 items-center gap-1 align-middle text-ink-3">
+                        {it.note && <StickyNote size={12} aria-label="Note" />}
+                        {it.link && (
+                          <a href={it.link} target="_blank" rel="noopener noreferrer" title={it.link} aria-label="Ouvrir le lien"
+                            onClick={(e) => e.stopPropagation()} className="hover:text-sun"><ExternalLink size={12} /></a>
+                        )}
+                      </span>
+                    )}
                     {!budget && textePrix(it) && <span className="shrink-0 text-xs tabular-nums text-ink-3">{textePrix(it)}</span>}
                   </span>
                 </div>
@@ -420,6 +429,10 @@ function EditItem({ item, budget, onClose }: { item: ShoppingItem; budget: boole
   const [max, setMax] = useState(texte(item.price_max))
   const [cMin, setCMin] = useState(texte(item.confort_min))
   const [cMax, setCMax] = useState(texte(item.confort_max))
+  const [note, setNote] = useState(item.note ?? '')
+  const [lien, setLien] = useState(item.link ?? '')
+  const lienValide = lienPropre(lien)
+  const lienOk = !lien.trim() || lienValide !== null
   /** Deux bornes saisies → (bas, haut) ordonnés ; une seule → montant unique. */
   const bornes = (x: string, y: string): [number | null, number | null] => {
     let a = nombre(x), b = nombre(y)
@@ -434,9 +447,9 @@ function EditItem({ item, budget, onClose }: { item: ShoppingItem; budget: boole
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     const v = label.trim()
-    if (!v || trop) return
+    if (!v || trop || !lienOk) return
     await s.update('shopping_items', item.id, {
-      label: v, price_min: pA, price_max: pB,
+      label: v, price_min: pA, price_max: pB, note: note.trim() || null, link: lienValide,
       ...(budget ? { confort_min: cA, confort_max: cB } : {}),
     })
     onClose()
@@ -468,6 +481,19 @@ function EditItem({ item, budget, onClose }: { item: ShoppingItem; budget: boole
             </p>
           </div>
         )}
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note" aria-label="Note" rows={2} className="field w-full text-sm" />
+        <div>
+          <div className="flex min-w-0 items-center gap-2">
+            <input value={lien} onChange={(e) => setLien(e.target.value)} placeholder="Lien (https://…)" aria-label="Lien" inputMode="url"
+              className={`field min-w-0 flex-1 text-sm ${lienOk ? '' : '!border-bad'}`} />
+            {lienValide && (
+              <a href={lienValide} target="_blank" rel="noopener noreferrer" className="btn-ghost shrink-0 p-2" title="Ouvrir le lien" aria-label="Ouvrir le lien">
+                <ExternalLink size={15} />
+              </a>
+            )}
+          </div>
+          {!lienOk && <p className="mt-1 text-xs text-bad">Lien attendu : une adresse web (http ou https).</p>}
+        </div>
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <button type="button" className="btn-ghost p-2" aria-label="Supprimer" title="Supprimer"
             onClick={() => {
@@ -478,7 +504,7 @@ function EditItem({ item, budget, onClose }: { item: ShoppingItem; budget: boole
             <Trash2 size={16} />
           </button>
           <button type="button" onClick={onClose} className="btn-ghost ml-auto px-4 py-2 text-sm">Annuler</button>
-          <button type="submit" disabled={!!trop} className="btn-sun px-4 py-2 text-sm disabled:opacity-50">Enregistrer</button>
+          <button type="submit" disabled={!!trop || !lienOk} className="btn-sun px-4 py-2 text-sm disabled:opacity-50">Enregistrer</button>
         </div>
       </form>
     </Modal>

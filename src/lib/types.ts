@@ -366,6 +366,8 @@ export interface ShoppingItem {
   price_max: number | null         // haut de la fourchette ; null = prix unique
   confort_min?: number | null      // part « confort » du prix (€), ou bas de la fourchette
   confort_max?: number | null      // haut de la fourchette de la part confort ; null = montant unique
+  note?: string | null             // note libre
+  link?: string | null             // lien http(s) (page du produit…)
   sort_order: number
   created_at: string
 }
