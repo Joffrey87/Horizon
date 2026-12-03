@@ -87,3 +87,12 @@ describe('Listes partagées', () => {
     expect(listesVisibles(ls, as, partage()).listes).toEqual([])
   })
 })
+
+describe('Vacances (Finances) partagé', () => {
+  const vue = { actif: true, onglets: ['finances'] } as Parameters<typeof routeAutorisee>[1]
+  it('liste et fiche d’un séjour accessibles au compte partagé', () => {
+    expect(routeAutorisee('/finances/vacances', vue)).toBe(true)
+    expect(routeAutorisee('/finances/vacances/abc', vue)).toBe(true)
+    expect(routeAutorisee('/finances/operations', vue)).toBe(false)
+  })
+})

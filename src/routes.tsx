@@ -43,6 +43,8 @@ const OperationsView = lazy(() => fin().then((m) => ({ default: m.OperationsView
 const PatrimoineView = lazy(() => fin().then((m) => ({ default: m.PatrimoineView })))
 const InvestissementsView = lazy(() => fin().then((m) => ({ default: m.InvestissementsView })))
 const AVenirView = lazy(() => fin().then((m) => ({ default: m.AVenirView })))
+const VacancesView = lazy(() => fin().then((m) => ({ default: m.VacancesView })))
+const FicheSejour = lazy(() => fin().then((m) => ({ default: m.FicheSejour })))
 const ReglagesFinancesView = lazy(() => fin().then((m) => ({ default: m.ReglagesView })))
 
 // Entraînement : chargé à la première ouverture de l'onglet.
@@ -74,6 +76,8 @@ export function AppRoutes() {
         <Route path="patrimoine" element={<PatrimoineView />} />
         <Route path="investissements" element={<InvestissementsView />} />
         <Route path="a-venir" element={<AVenirView />} />
+        <Route path="vacances" element={<VacancesView />} />
+        <Route path="vacances/:id" element={<FicheSejour />} />
         <Route path="reglages" element={<ReglagesFinancesView />} />
       </Route>
       <Route path="/entrainement" element={<Suspense fallback={<Chargement />}><EntrainementView /></Suspense>} />

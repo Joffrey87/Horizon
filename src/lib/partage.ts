@@ -22,7 +22,7 @@ export const ONGLETS_PARTAGE: { cle: OngletPartage; label: string; route: string
 ]
 
 /** Pages de Finances ouvertes au partage (résumé, budget, bilan, patrimoine). */
-export const FINANCES_PARTAGEES = ['/finances', '/finances/budget', '/finances/bilan', '/finances/patrimoine']
+export const FINANCES_PARTAGEES = ['/finances', '/finances/budget', '/finances/bilan', '/finances/patrimoine', '/finances/vacances']
 
 /** Tables qu'un membre peut modifier (s'il peut ranger les opérations). */
 const MODIFIABLES = ['fin_transactions', 'fin_labels', 'fin_groups', 'fin_merchant_alias']
@@ -40,7 +40,7 @@ export function routeAutorisee(chemin: string, vue: Partage): boolean {
   const c = chemin.replace(/\/$/, '') || '/'
   if (vue.onglets.includes('temps') && (chemin === '/temps' || chemin.startsWith('/temps/'))) return true
   if (vue.onglets.includes('listes') && c === ROUTE_LISTES) return true
-  if (vue.onglets.includes('finances') && FINANCES_PARTAGEES.includes(c)) return true
+  if (vue.onglets.includes('finances') && (FINANCES_PARTAGEES.includes(c) || c.startsWith('/finances/vacances/'))) return true
   return false
 }
 

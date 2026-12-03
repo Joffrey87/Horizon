@@ -104,12 +104,12 @@ describe('données d’une tuile', () => {
 describe('navigation Finances', () => {
   it('Résumé est la première page et la route d’entrée ; Budget garde son nom', () => {
     expect(PAGES_FINANCES[0]).toMatchObject({ to: '/finances', label: 'Résumé', end: true })
-    expect(PAGES_FINANCES.map((p) => p.label)).toEqual(['Résumé', 'Budget', 'Bilan', 'Opérations', 'Patrimoine', 'Investissements', 'À venir', 'Réglages'])
+    expect(PAGES_FINANCES.map((p) => p.label)).toEqual(['Résumé', 'Budget', 'Bilan', 'Opérations', 'Patrimoine', 'Investissements', 'À venir', 'Vacances', 'Réglages'])
     expect(PAGES_FINANCES.find((p) => p.label === 'Budget')?.to).toBe('/finances/budget')
   })
   it('Résumé et Budget restent ouverts au partage', () => {
     const vue = { } as never
-    expect(pagesFinancesVisibles(vue).map((p) => p.label)).toEqual(['Résumé', 'Budget', 'Bilan', 'Patrimoine'])
+    expect(pagesFinancesVisibles(vue).map((p) => p.label)).toEqual(['Résumé', 'Budget', 'Bilan', 'Patrimoine', 'Vacances'])
   })
 })
 
