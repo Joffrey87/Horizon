@@ -217,11 +217,10 @@ export function DepenseForm({ sejour, categories, depense, categorieId, onClose 
 /** Opérations de Finances (sorties, hors virements internes et écartées) ; en démo, des opérations d'exemple. */
 function useOperations(): OperationBanque[] {
   const reelles = useHorizon((s) => s.finTransactions)
-  const demo = useVacances((s) => s.operationsDemo)
-  return useMemo(() => demo ?? reelles
+  return useMemo(() => reelles
     .filter((t) => t.amount < 0 && !t.internal && !t.excluded && !t.surprise_cachee)
     .map((t) => ({ id: t.id, date: t.date, libelle: t.label_local || t.label, montant: t.amount }))
-    .sort((a, b) => b.date.localeCompare(a.date)), [reelles, demo])
+    .sort((a, b) => b.date.localeCompare(a.date)), [reelles])
 }
 
 interface PartForm { cle: number; libelle: string; montant: string; categorie_id: string; pour: Pour; paye_par: Payeur }

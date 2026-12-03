@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import { Plane, Mountain, Waves, Tent, Car, TreePine, Sun, Building2, Bike, Snowflake, Ship, TreePalm } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { Sejour } from '../../../lib/vacances'
+import { supabase } from '../../../lib/supabase'
 
 export const ICONES_SEJOUR: { cle: string; label: string; icon: LucideIcon }[] = [
   { cle: 'plage', label: 'Plage', icon: Waves }, { cle: 'soleil', label: 'Soleil', icon: Sun }, { cle: 'palmier', label: 'Île', icon: TreePalm },
@@ -9,13 +11,32 @@ export const ICONES_SEJOUR: { cle: string; label: string; icon: LucideIcon }[] =
   { cle: 'bateau', label: 'Bateau', icon: Ship }, { cle: 'camping', label: 'Camping', icon: Tent }, { cle: 'velo', label: 'Vélo', icon: Bike },
 ]
 
+const urls = new Map<string, string>()
+/** Adresse affichable d'une image : URL de données (choix en cours) telle quelle, sinon URL signée du bucket privé (gardée en mémoire). */
+function useUrlImage(chemin: string | null): string | null {
+  const [url, setUrl] = useState<string | null>(chemin && (chemin.startsWith('data:') ? chemin : urls.get(chemin)) || null)
+  useEffect(() => {
+    if (!chemin) { setUrl(null); return }
+    if (chemin.startsWith('data:')) { setUrl(chemin); return }
+    const connue = urls.get(chemin)
+    if (connue) { setUrl(connue); return }
+    let actif = true
+    void supabase.storage.from('vacances').createSignedUrl(chemin, 3600).then((r) => {
+      if (r.data?.signedUrl) { urls.set(chemin, r.data.signedUrl); if (actif) setUrl(r.data.signedUrl) }
+    })
+    return () => { actif = false }
+  }, [chemin])
+  return url
+}
+
 /** Pastille d'un séjour : l'image choisie, sinon l'icône, sinon un avion. */
 export function PastilleSejour({ sejour, taille = 48 }: { sejour: Pick<Sejour, 'icone' | 'image'>; taille?: number }) {
   const Icon = ICONES_SEJOUR.find((i) => i.cle === sejour.icone)?.icon ?? Plane
+  const url = useUrlImage(sejour.image)
   return (
     <span style={{ width: taille, height: taille }}
       className="flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line-2 bg-panel-2 text-sun-soft">
-      {sejour.image ? <img src={sejour.image} alt="" className="h-full w-full object-cover" /> : <Icon size={Math.round(taille * 0.46)} strokeWidth={1.6} />}
+      {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <Icon size={Math.round(taille * 0.46)} strokeWidth={1.6} />}
     </span>
   )
 }

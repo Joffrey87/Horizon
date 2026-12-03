@@ -15,10 +15,6 @@ import { Shell } from '../components/Shell'
 import { AppRoutes } from '../routes'
 import { stockageMemoire, utiliserStockageEntrainement } from '../views/entrainement/stockage'
 import '../index.css'
-import { chargerDemoVacances } from '../lib/vacancesDemo'
-
-// Captures : « ?vacances » charge des séjours d'exemple (démo vierge sinon).
-if (new URLSearchParams(location.search).has('vacances')) chargerDemoVacances()
 
 const uid = 'demo-user'
 

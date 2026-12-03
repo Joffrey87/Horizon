@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useVacances } from '../../../lib/vacances.store'
@@ -11,6 +11,9 @@ import { periode } from './FicheSejour'
 export function VacancesView() {
   const sejours = useVacances((s) => s.sejours)
   const depenses = useVacances((s) => s.depenses)
+  const charge = useVacances((s) => s.charge)
+  const erreur = useVacances((s) => s.erreur)
+  useEffect(() => { void useVacances.getState().charger() }, [])
   const [creation, setCreation] = useState(false)
   const navigate = useNavigate()
 
@@ -21,7 +24,8 @@ export function VacancesView() {
         <button onClick={() => setCreation(true)} className="btn-sun flex items-center gap-1.5 px-3.5 py-2 text-sm"><Plus size={15} /> Séjour</button>
       </header>
 
-      {sejours.length === 0 ? (
+      {erreur && <p className="text-sm text-bad">{erreur}</p>}
+      {!charge ? <p className="py-10 text-center text-sm text-ink-3">Chargement…</p> : sejours.length === 0 ? (
         <p className="py-10 text-center text-sm text-ink-3">Aucun séjour pour l’instant.</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Landmark, Pencil, Plus } from 'lucide-react'
 import { useVacances } from '../../../lib/vacances.store'
@@ -33,6 +33,9 @@ export function FicheSejour() {
   const toutesCats = useVacances((s) => s.categories)
   const toutesDeps = useVacances((s) => s.depenses)
   const deplacer = useVacances((s) => s.deplacerDepense)
+  const charge = useVacances((s) => s.charge)
+  const erreur = useVacances((s) => s.erreur)
+  useEffect(() => { void useVacances.getState().charger() }, [])
   const categories = useMemo(() => toutesCats.filter((c) => c.sejour_id === id).sort((a, b) => a.ordre - b.ordre), [toutesCats, id])
   const depenses = useMemo(() => toutesDeps.filter((d) => d.sejour_id === id), [toutesDeps, id])
   const [modif, setModif] = useState<null | 'sejour' | 'categorie' | 'import'>(null)
@@ -40,6 +43,7 @@ export function FicheSejour() {
   const [catEditee, setCatEditee] = useState<string | null>(null)
   const { glisse, debut, vientDeGlisser } = useGlisserDepense(deplacer)
 
+  if (!sejour && !charge) return <p className="py-10 text-center text-sm text-ink-3">Chargement…</p>
   if (!sejour) return (
     <div className="space-y-3 py-6 text-center text-sm text-ink-3">
       <p>Séjour introuvable.</p><Link to="/finances/vacances" className="text-sun-soft">Retour aux séjours</Link>
@@ -55,6 +59,7 @@ export function FicheSejour() {
 
   return (
     <div className="space-y-4">
+      {erreur && <p className="text-sm text-bad">{erreur}</p>}
       <Link to="/finances/vacances" className="inline-flex items-center gap-1.5 text-sm text-ink-3 hover:text-ink"><ArrowLeft size={15} /> Séjours</Link>
 
       <section className="card space-y-4 p-4">
