@@ -8,7 +8,7 @@ import { useHorizon } from './store'
 import { CATEGORIES_PAR_DEFAUT } from './vacances'
 import type { CategorieVac, DepenseVac, Sejour } from './vacances'
 
-export interface OperationBanque { id: string; date: string; libelle: string; montant: number }
+export interface OperationBanque { id: string; date: string; libelle: string; montant: number; paye_par: import('./vacances').Payeur }
 
 const BUCKET = 'vacances'
 const uid = () => crypto.randomUUID()

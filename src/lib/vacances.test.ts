@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { avancement, ecartDecoupe, enEuros, erreurDecoupe, partsEgales, reglement, tauxVersEuro, totauxParCategorie, totauxParPersonne, totalSejour, trierSejours } from './vacances'
+import { avancement, ecartDecoupe, enEuros, erreurDecoupe, partsEgales, payeParDepuisCompte, reglement, tauxVersEuro, totauxParCategorie, totauxParPersonne, totalSejour, trierSejours } from './vacances'
 import type { CategorieVac, DepenseVac, Sejour } from './vacances'
 
 const d = (montant: number, pour: DepenseVac['pour'], paye_par: DepenseVac['paye_par'], categorie_id = 'c1'): DepenseVac => ({
@@ -34,6 +34,16 @@ describe('règlement', () => {
   it('compensation entre dépenses', () => {
     const r = reglement([d(100, 'couple', 'joffrey'), d(60, 'couple', 'honorine')]) // J avance 100, H 60 ; chacun doit 80
     expect(r).toEqual({ debiteur: 'honorine', creancier: 'joffrey', montant: 20 })
+  })
+
+  it('payé par Commun : aucune dette, quel que soit « pour qui »', () => {
+    expect(reglement([d(200, 'couple', 'commun')])).toEqual({ debiteur: null, creancier: null, montant: 0 })
+    expect(reglement([d(80, 'honorine', 'commun')]).montant).toBe(0)
+    expect(reglement([d(50, 'joffrey', 'commun')]).montant).toBe(0)
+  })
+  it('payé par Commun exclu du règlement, les autres lignes inchangées', () => {
+    // 200 couple Commun (ignoré) + 40 pour Honorine payé par Joffrey → Honorine doit 40
+    expect(reglement([d(200, 'couple', 'commun'), d(40, 'honorine', 'joffrey')])).toEqual({ debiteur: 'honorine', creancier: 'joffrey', montant: 40 })
   })
   it('équilibré', () => expect(reglement([d(100, 'couple', 'joffrey'), d(100, 'couple', 'honorine')])).toEqual({ debiteur: null, creancier: null, montant: 0 }))
   it('centime impair : jamais perdu', () => {
@@ -79,4 +89,14 @@ describe('découpage d’une opération', () => {
 it('séjours du plus récent au plus ancien', () => {
   const s = (id: string, debut: string) => ({ id, nom: id, debut, fin: debut, budget: null, icone: null, image: null }) as Sejour
   expect(trierSejours([s('a', '2025-07-01'), s('b', '2026-02-01')]).map((x) => x.id)).toEqual(['b', 'a'])
+})
+
+describe('payé par depuis le compte', () => {
+  it('compte joint → Commun', () => expect(payeParDepuisCompte('commun')).toBe('commun'))
+  it('compte d’Honorine → Honorine', () => expect(payeParDepuisCompte('honorine')).toBe('honorine'))
+  it('compte de Joffrey, ou inconnu → Joffrey', () => {
+    expect(payeParDepuisCompte('joffrey')).toBe('joffrey')
+    expect(payeParDepuisCompte(undefined)).toBe('joffrey')
+    expect(payeParDepuisCompte(null)).toBe('joffrey')
+  })
 })

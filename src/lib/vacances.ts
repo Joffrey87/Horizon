@@ -5,13 +5,14 @@
 // ================================================================
 
 export type Pour = 'couple' | 'honorine' | 'joffrey'
-export type Payeur = 'joffrey' | 'honorine'
+export type Personne = 'joffrey' | 'honorine'
+export type Payeur = Personne | 'commun'
 
 export const POURS: { cle: Pour; label: string }[] = [
   { cle: 'couple', label: 'Couple' }, { cle: 'honorine', label: 'Honorine' }, { cle: 'joffrey', label: 'Joffrey' },
 ]
 export const PAYEURS: { cle: Payeur; label: string }[] = [
-  { cle: 'joffrey', label: 'Joffrey' }, { cle: 'honorine', label: 'Honorine' },
+  { cle: 'joffrey', label: 'Joffrey' }, { cle: 'honorine', label: 'Honorine' }, { cle: 'commun', label: 'Commun' },
 ]
 export const CATEGORIES_PAR_DEFAUT = ['Transport', 'Hébergement', 'Restauration', 'Achats']
 export const DEVISES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'MAD', 'TND', 'TRY', 'JPY', 'AUD'] as const
@@ -68,16 +69,18 @@ export function totauxParPersonne(d: DepenseVac[]): Record<Pour, number> {
 
 export interface Reglement {
   /** Qui doit de l'argent à l'autre ; null si les comptes sont équilibrés. */
-  debiteur: Payeur | null
-  creancier: Payeur | null
+  debiteur: Personne | null
+  creancier: Personne | null
   montant: number
 }
 
 /** Qui doit combien : chacun doit sa part (couple = moitié chacun, « pour Honorine » = tout à Honorine, etc.)
- *  moins ce qu'il a payé. Un montant impair en centimes : le centime restant va à Joffrey (stable, jamais perdu). */
+ *  moins ce qu'il a payé. Un montant impair en centimes : le centime restant va à Joffrey (stable, jamais perdu).
+ *  Une dépense « Payé par : Commun » (compte joint) n'entre pas dans le calcul, quel que soit « pour qui ». */
 export function reglement(d: DepenseVac[]): Reglement {
   let soldeJoffrey = 0 // + : Joffrey a avancé plus que sa part
   for (const x of d) {
+    if (x.paye_par === 'commun') continue
     const c = cents(x.montant)
     const partJoffrey = x.pour === 'joffrey' ? c : x.pour === 'honorine' ? 0 : Math.ceil(c / 2)
     const paye = x.paye_par === 'joffrey' ? c : 0
@@ -122,6 +125,14 @@ export function partsEgales(montant: number, n: number): number[] {
 
 /** Les dépenses déjà tirées de ces opérations : on ne les propose plus à l'import. */
 export const operationsDejaPrises = (d: DepenseVac[]) => new Set(d.map((x) => x.operation_id).filter((x): x is string => !!x))
+
+/** « Payé par » proposé à l'import d'une opération : Commun si elle vient du compte joint
+ *  (`fin_accounts.owner === 'commun'`, y compris une carte débité sur ce compte) ; sinon le titulaire du compte. */
+export function payeParDepuisCompte(owner: string | null | undefined): Payeur {
+  if (owner === 'commun') return 'commun'
+  if (owner === 'honorine') return 'honorine'
+  return 'joffrey'
+}
 
 // --- Affichage -----------------------------------------------------------------------------------
 

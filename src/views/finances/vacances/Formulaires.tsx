@@ -5,7 +5,7 @@ import { useHorizon } from '../../../lib/store'
 import { useVacances } from '../../../lib/vacances.store'
 import type { OperationBanque } from '../../../lib/vacances.store'
 import {
-  DEVISES, POURS, PAYEURS, ecartDecoupe, enEuros, erreurDecoupe, eur, nombre, operationsDejaPrises, tauxVersEuro,
+  DEVISES, POURS, PAYEURS, ecartDecoupe, enEuros, erreurDecoupe, eur, nombre, operationsDejaPrises, payeParDepuisCompte, tauxVersEuro,
 } from '../../../lib/vacances'
 import type { CategorieVac, DepenseVac, PartDecoupe, Payeur, Pour, Sejour } from '../../../lib/vacances'
 import { ICONES_SEJOUR, PastilleSejour, reduireImage } from './icones'
@@ -217,10 +217,14 @@ export function DepenseForm({ sejour, categories, depense, categorieId, onClose 
 /** Opérations de Finances (sorties, hors virements internes et écartées) ; en démo, des opérations d'exemple. */
 function useOperations(): OperationBanque[] {
   const reelles = useHorizon((s) => s.finTransactions)
-  return useMemo(() => reelles
-    .filter((t) => t.amount < 0 && !t.internal && !t.excluded && !t.surprise_cachee)
-    .map((t) => ({ id: t.id, date: t.date, libelle: t.label_local || t.label, montant: t.amount }))
-    .sort((a, b) => b.date.localeCompare(a.date)), [reelles])
+  const comptes = useHorizon((s) => s.finAccounts)
+  return useMemo(() => {
+    const owners = new Map(comptes.map((a) => [a.id, a.owner]))
+    return reelles
+      .filter((t) => t.amount < 0 && !t.internal && !t.excluded && !t.surprise_cachee)
+      .map((t) => ({ id: t.id, date: t.date, libelle: t.label_local || t.label, montant: t.amount, paye_par: payeParDepuisCompte(owners.get(t.account_id)) }))
+      .sort((a, b) => b.date.localeCompare(a.date))
+  }, [reelles, comptes])
 }
 
 interface PartForm { cle: number; libelle: string; montant: string; categorie_id: string; pour: Pour; paye_par: Payeur }
@@ -238,7 +242,7 @@ export function ImportOperation({ sejour, categories, onClose }: {
 
   const choisir = (o: OperationBanque) => {
     setOp(o)
-    setParts([{ cle: 0, libelle: o.libelle, montant: String(Math.abs(o.montant)).replace('.', ','), categorie_id: categories[0]?.id ?? '', pour: 'couple', paye_par: 'joffrey' }])
+    setParts([{ cle: 0, libelle: o.libelle, montant: String(Math.abs(o.montant)).replace('.', ','), categorie_id: categories[0]?.id ?? '', pour: 'couple', paye_par: o.paye_par }])
   }
   const maj = (cle: number, p: Partial<PartForm>) => setParts((l) => l.map((x) => (x.cle === cle ? { ...x, ...p } : x)))
   const converties: PartDecoupe[] = parts.map((p) => ({ libelle: p.libelle, montant: nombre(p.montant) ?? 0, categorie_id: p.categorie_id, pour: p.pour, paye_par: p.paye_par }))
@@ -247,7 +251,7 @@ export function ImportOperation({ sejour, categories, onClose }: {
 
   const ajouterPart = () => {
     const reste = Math.max(0, ecart)
-    setParts((l) => [...l, { cle: cleSuivante.current++, libelle: '', montant: reste ? String(reste).replace('.', ',') : '', categorie_id: categories[0]?.id ?? '', pour: 'couple', paye_par: 'joffrey' }])
+    setParts((l) => [...l, { cle: cleSuivante.current++, libelle: '', montant: reste ? String(reste).replace('.', ',') : '', categorie_id: categories[0]?.id ?? '', pour: 'couple', paye_par: op?.paye_par ?? 'joffrey' }])
   }
   const valider = () => {
     if (!op || erreur) return
@@ -307,7 +311,7 @@ export function ImportOperation({ sejour, categories, onClose }: {
                 {POURS.map((x) => <option key={x.cle} value={x.cle}>{x.label}</option>)}
               </select>
               <select aria-label="Payé par" className="field !py-1.5 text-sm" value={p.paye_par} onChange={(e) => maj(p.cle, { paye_par: e.target.value as Payeur })}>
-                {PAYEURS.map((x) => <option key={x.cle} value={x.cle}>Payé : {x.label}</option>)}
+                {PAYEURS.map((x) => <option key={x.cle} value={x.cle}>{x.label}</option>)}
               </select>
             </div>
           )
