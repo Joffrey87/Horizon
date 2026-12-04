@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Landmark, Pencil, Plus } from 'lucide-react'
 import { useVacances } from '../../../lib/vacances.store'
-import { avancement, eur, libellePayeur, libellePour, reglement, totalSejour, totauxParCategorie, totauxParPersonne, POURS } from '../../../lib/vacances'
+import { aujourdhuiLocal, avancement, eur, lettreJour, libellePayeur, libellePour, reglement, restantParJour, totalSejour, totauxParCategorie, totauxParJour, totauxParPersonne, POURS } from '../../../lib/vacances'
 import type { DepenseVac } from '../../../lib/vacances'
 import { PastilleSejour } from './icones'
 import { useGlisserDepense } from './useGlisserDepense'
@@ -54,6 +54,12 @@ export function FicheSejour() {
   const parCat = totauxParCategorie(categories, depenses)
   const parPers = totauxParPersonne(depenses)
   const rg = reglement(depenses)
+  const aujourdhui = aujourdhuiLocal()
+  const jours = totauxParJour(sejour, depenses, categories)
+  const restant = restantParJour(sejour, depenses, categories, aujourdhui)
+  // Une semaine par ligne (alignée sur le lundi) dès qu'il y a plus de 7 jours ; sinon une seule ligne.
+  const colonnes = Math.min(7, Math.max(1, jours.length))
+  const decalage = jours.length > 7 && jours[0] ? (new Date(jours[0].date + 'T00:00:00Z').getUTCDay() + 6) % 7 : 0
   const av = avancement(total, sejour.budget)
   const catEdit = categories.find((c) => c.id === catEditee)
 
@@ -89,6 +95,30 @@ export function FicheSejour() {
             </div>
           ))}
         </dl>
+
+        <div className="space-y-2.5 border-t border-line pt-3">
+          <ul aria-label="Dépensé chaque jour" className="grid gap-y-2"
+            style={{ gridTemplateColumns: `repeat(${colonnes}, minmax(0, 1fr))`, maxWidth: `${colonnes * 3.75}rem` }}>
+            {Array.from({ length: decalage }, (_, i) => <li key={`v${i}`} aria-hidden />)}
+            {jours.map((j) => {
+              const auj = j.date === aujourdhui
+              return (
+                <li key={j.date} title={court(j.date)} className={`flex flex-col items-center gap-1 rounded-lg px-0.5 py-1 ${auj ? 'bg-panel-3 ring-1 ring-sun/40' : ''}`}>
+                  <span className={`text-xs font-medium ${auj ? 'text-sun-soft' : 'text-ink-3'}`}>{lettreJour(j.date)}</span>
+                  <span className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${j.total > 0 ? 'bg-panel-2 text-ink' : 'text-ink-3/60'}`}>
+                    {j.total > 0 ? Math.round(j.total).toLocaleString('fr-FR') : '—'}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+          {restant && (
+            <p className="flex items-baseline justify-between gap-2 text-sm">
+              <span className="text-ink-3">{restant.restantAujourdhui == null ? 'Par jour' : 'Restant aujourd’hui'}</span>
+              <span className={`font-medium tabular-nums ${(restant.restantAujourdhui ?? restant.parJour) < 0 ? 'text-bad' : 'text-sun-soft'}`}>{eur(restant.restantAujourdhui ?? restant.parJour)}</span>
+            </p>
+          )}
+        </div>
 
         <p className="border-t border-line pt-3 text-sm">
           {rg.debiteur

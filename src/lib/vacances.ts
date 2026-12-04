@@ -40,6 +40,7 @@ export interface DepenseVac {
   montant_origine: number   // = montant si EUR
   taux: number              // 1 si EUR : 1 unité de devise = taux €
   operation_id: string | null  // opération bancaire d'origine (fin_transactions), jamais modifiée
+  aller_retour: boolean     // Transport seulement : trajet aller/retour, hors budget « par jour »
   ordre: number
 }
 
@@ -100,7 +101,7 @@ export function avancement(reel: number, budget: number | null) {
 
 // --- Découpage d'une opération bancaire -----------------------------------------------------------
 
-export interface PartDecoupe { libelle: string; montant: number; categorie_id: string; pour: Pour; paye_par: Payeur }
+export interface PartDecoupe { libelle: string; montant: number; categorie_id: string; pour: Pour; paye_par: Payeur; aller_retour?: boolean }
 
 /** Écart (€) entre le montant de l'opération et la somme des sous-lignes : 0 = le compte est bon. */
 export const ecartDecoupe = (montantOperation: number, parts: Pick<PartDecoupe, 'montant'>[]) =>
@@ -132,6 +133,72 @@ export function payeParDepuisCompte(owner: string | null | undefined): Payeur {
   if (owner === 'commun') return 'commun'
   if (owner === 'honorine') return 'honorine'
   return 'joffrey'
+}
+
+// --- Jours du séjour et budget par jour ------------------------------------------------------------
+
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+export const estTransport = (c: Pick<CategorieVac, 'nom'> | undefined) => !!c && norm(c.nom).includes('transport')
+export const estHebergement = (c: Pick<CategorieVac, 'nom'> | undefined) => !!c && norm(c.nom).includes('hebergement')
+
+/** Une dépense sort du « par jour » : Hébergement, ou Transport coché Aller/Retour. */
+export function horsBudgetJour(d: Pick<DepenseVac, 'categorie_id' | 'aller_retour'>, cats: CategorieVac[]): boolean {
+  const c = cats.find((x) => x.id === d.categorie_id)
+  return estHebergement(c) || (estTransport(c) && d.aller_retour)
+}
+
+const MS_JOUR = 86_400_000
+const enMs = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))
+const deMs = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+
+/** Tous les jours de début à fin inclus ('yyyy-MM-dd'). */
+export function joursDuSejour(debut: string, fin: string): string[] {
+  if (fin < debut) return []
+  const n = Math.round((enMs(fin) - enMs(debut)) / MS_JOUR) + 1
+  return Array.from({ length: n }, (_, i) => deMs(enMs(debut) + i * MS_JOUR))
+}
+
+/** Première lettre du jour de la semaine : L M M J V S D. */
+export const lettreJour = (date: string) => 'DLMMJVS'[new Date(enMs(date)).getUTCDay()]!
+
+/** Date du jour dans le fuseau de l'appareil ('yyyy-MM-dd'). */
+export function aujourdhuiLocal(now = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
+}
+
+/** Dépensé chaque jour du séjour, hors Hébergement et Transport Aller/Retour. */
+export function totauxParJour(sejour: Pick<Sejour, 'debut' | 'fin'>, d: DepenseVac[], cats: CategorieVac[]): { date: string; total: number }[] {
+  const par = new Map<string, number>()
+  for (const x of d) if (!horsBudgetJour(x, cats)) par.set(x.date, (par.get(x.date) ?? 0) + cents(x.montant))
+  return joursDuSejour(sejour.debut, sejour.fin).map((date) => ({ date, total: deCents(par.get(date) ?? 0) }))
+}
+
+export interface RestantJour {
+  /** Enveloppe par jour : (budget − Hébergement − Transport A/R − dépensé avant aujourd'hui) ÷ jours restants. */
+  parJour: number
+  /** Ce qu'il reste pour aujourd'hui : l'enveloppe moins le dépensé du jour ; null avant le séjour. */
+  restantAujourdhui: number | null
+  joursRestants: number
+}
+
+/** Budget par jour. Masqué (null) sans budget ou une fois le séjour fini. Avant le séjour : tous les jours comptent.
+ *  Les dépenses hors « par jour » (Hébergement, Transport A/R) sont retirées du budget ET du dépensé,
+ *  comme dans les pastilles ; les autres dépenses datées avant le jour courant sont déjà consommées. */
+export function restantParJour(
+  sejour: Pick<Sejour, 'debut' | 'fin' | 'budget'>, d: DepenseVac[], cats: CategorieVac[], aujourdhui: string,
+): RestantJour | null {
+  if (sejour.budget == null || sejour.budget <= 0 || aujourdhui > sejour.fin) return null
+  const depart = aujourdhui < sejour.debut ? sejour.debut : aujourdhui
+  const joursRestants = joursDuSejour(depart, sejour.fin).length
+  if (joursRestants === 0) return null
+  const dedans = d.filter((x) => !horsBudgetJour(x, cats))
+  const reserve = d.filter((x) => horsBudgetJour(x, cats)).reduce((s, x) => s + cents(x.montant), 0)
+  const avant = dedans.filter((x) => x.date < depart).reduce((s, x) => s + cents(x.montant), 0)
+  const parJour = Math.round((cents(sejour.budget) - reserve - avant) / joursRestants) / 100
+  const enSejour = aujourdhui >= sejour.debut
+  const duJour = dedans.filter((x) => x.date === aujourdhui).reduce((s, x) => s + cents(x.montant), 0)
+  return { parJour, restantAujourdhui: enSejour ? deCents(cents(parJour) - duJour) : null, joursRestants }
 }
 
 // --- Affichage -----------------------------------------------------------------------------------

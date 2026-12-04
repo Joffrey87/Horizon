@@ -5,7 +5,7 @@ import { useHorizon } from '../../../lib/store'
 import { useVacances } from '../../../lib/vacances.store'
 import type { OperationBanque } from '../../../lib/vacances.store'
 import {
-  DEVISES, POURS, PAYEURS, ecartDecoupe, enEuros, erreurDecoupe, eur, nombre, operationsDejaPrises, payeParDepuisCompte, tauxVersEuro,
+  DEVISES, POURS, PAYEURS, ecartDecoupe, enEuros, erreurDecoupe, eur, nombre, estTransport, operationsDejaPrises, payeParDepuisCompte, tauxVersEuro,
 } from '../../../lib/vacances'
 import type { CategorieVac, DepenseVac, PartDecoupe, Payeur, Pour, Sejour } from '../../../lib/vacances'
 import { ICONES_SEJOUR, PastilleSejour, reduireImage } from './icones'
@@ -25,6 +25,12 @@ export function Seg<T extends string>({ valeur, options, onChange, label }: {
 }
 const Champ = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <label className="block min-w-0 space-y-1"><span className="text-xs text-ink-3">{label}</span>{children}</label>
+)
+const CaseAR = ({ on, set }: { on: boolean; set: (v: boolean) => void }) => (
+  <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-2">
+    <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="size-4 accent-[var(--color-sun)]" />
+    Aller/Retour
+  </label>
 )
 const BoutonCorbeille = ({ onClick, label }: { onClick: () => void; label: string }) => (
   <button type="button" onClick={onClick} aria-label={label} title={label} className="btn-ghost p-2 text-ink-3 hover:text-bad"><Trash2 size={16} /></button>
@@ -145,6 +151,7 @@ export function DepenseForm({ sejour, categories, depense, categorieId, onClose 
   const [pour, setPour] = useState<Pour>(depense?.pour ?? 'couple')
   const [payePar, setPayePar] = useState<Payeur>(depense?.paye_par ?? 'joffrey')
   const [cat, setCat] = useState(depense?.categorie_id ?? categorieId ?? categories[0]?.id ?? '')
+  const [allerRetour, setAllerRetour] = useState(depense?.aller_retour ?? false)
   const [tauxIndispo, setTauxIndispo] = useState(false)
 
   const chargerTaux = async (d: string) => {
@@ -165,6 +172,7 @@ export function DepenseForm({ sejour, categories, depense, categorieId, onClose 
     const donnees = {
       libelle: libelle.trim(), montant: enEuros(m, t), date, pour, paye_par: payePar, categorie_id: cat,
       devise, montant_origine: m, taux: t,
+      aller_retour: estTransport(categories.find((c) => c.id === cat)) && allerRetour,
     }
     if (depense) modifierDepense(depense.id, donnees)
     else ajouterDepense({ ...donnees, sejour_id: sejour.id, operation_id: null })
@@ -200,6 +208,7 @@ export function DepenseForm({ sejour, categories, depense, categorieId, onClose 
             {categories.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
           </select>
         </Champ>
+        {estTransport(categories.find((c) => c.id === cat)) && <CaseAR on={allerRetour} set={setAllerRetour} />}
         <div className="flex items-center justify-between gap-2 pt-1">
           {depense ? <BoutonCorbeille label="Supprimer la dépense"
             onClick={() => { if (confirm(`Supprimer « ${depense.libelle} » ?`)) { supprimerDepense(depense.id); onClose() } }} /> : <span />}
@@ -227,7 +236,7 @@ function useOperations(): OperationBanque[] {
   }, [reelles, comptes])
 }
 
-interface PartForm { cle: number; libelle: string; montant: string; categorie_id: string; pour: Pour; paye_par: Payeur }
+interface PartForm { cle: number; libelle: string; montant: string; categorie_id: string; pour: Pour; paye_par: Payeur; aller_retour: boolean }
 
 export function ImportOperation({ sejour, categories, onClose }: {
   sejour: Sejour; categories: CategorieVac[]; onClose: () => void
@@ -242,22 +251,22 @@ export function ImportOperation({ sejour, categories, onClose }: {
 
   const choisir = (o: OperationBanque) => {
     setOp(o)
-    setParts([{ cle: 0, libelle: o.libelle, montant: String(Math.abs(o.montant)).replace('.', ','), categorie_id: categories[0]?.id ?? '', pour: 'couple', paye_par: o.paye_par }])
+    setParts([{ cle: 0, libelle: o.libelle, montant: String(Math.abs(o.montant)).replace('.', ','), categorie_id: categories[0]?.id ?? '', pour: 'couple', paye_par: o.paye_par, aller_retour: false }])
   }
   const maj = (cle: number, p: Partial<PartForm>) => setParts((l) => l.map((x) => (x.cle === cle ? { ...x, ...p } : x)))
-  const converties: PartDecoupe[] = parts.map((p) => ({ libelle: p.libelle, montant: nombre(p.montant) ?? 0, categorie_id: p.categorie_id, pour: p.pour, paye_par: p.paye_par }))
+  const converties: PartDecoupe[] = parts.map((p) => ({ libelle: p.libelle, montant: nombre(p.montant) ?? 0, categorie_id: p.categorie_id, pour: p.pour, paye_par: p.paye_par, aller_retour: estTransport(categories.find((c) => c.id === p.categorie_id)) && p.aller_retour }))
   const erreur = op ? erreurDecoupe(op.montant, converties) : null
   const ecart = op ? ecartDecoupe(op.montant, converties) : 0
 
   const ajouterPart = () => {
     const reste = Math.max(0, ecart)
-    setParts((l) => [...l, { cle: cleSuivante.current++, libelle: '', montant: reste ? String(reste).replace('.', ',') : '', categorie_id: categories[0]?.id ?? '', pour: 'couple', paye_par: op?.paye_par ?? 'joffrey' }])
+    setParts((l) => [...l, { cle: cleSuivante.current++, libelle: '', montant: reste ? String(reste).replace('.', ',') : '', categorie_id: categories[0]?.id ?? '', pour: 'couple', paye_par: op?.paye_par ?? 'joffrey', aller_retour: false }])
   }
   const valider = () => {
     if (!op || erreur) return
     ajouterDepenses(converties.map((p) => ({
       sejour_id: sejour.id, categorie_id: p.categorie_id, libelle: p.libelle.trim(), montant: p.montant, date: op.date,
-      pour: p.pour, paye_par: p.paye_par, devise: 'EUR', montant_origine: p.montant, taux: 1, operation_id: op.id,
+      pour: p.pour, paye_par: p.paye_par, devise: 'EUR', montant_origine: p.montant, taux: 1, operation_id: op.id, aller_retour: !!p.aller_retour,
     })))
     onClose()
   }
@@ -313,6 +322,9 @@ export function ImportOperation({ sejour, categories, onClose }: {
               <select aria-label="Payé par" className="field !py-1.5 text-sm" value={p.paye_par} onChange={(e) => maj(p.cle, { paye_par: e.target.value as Payeur })}>
                 {PAYEURS.map((x) => <option key={x.cle} value={x.cle}>{x.label}</option>)}
               </select>
+              {estTransport(categories.find((c) => c.id === p.categorie_id)) && (
+                <div className="col-span-2"><CaseAR on={p.aller_retour} set={(v) => maj(p.cle, { aller_retour: v })} /></div>
+              )}
             </div>
           )
         })}

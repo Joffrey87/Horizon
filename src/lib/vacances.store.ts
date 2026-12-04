@@ -5,7 +5,7 @@
 import { create } from 'zustand'
 import { supabase } from './supabase'
 import { useHorizon } from './store'
-import { CATEGORIES_PAR_DEFAUT } from './vacances'
+import { CATEGORIES_PAR_DEFAUT, estTransport } from './vacances'
 import type { CategorieVac, DepenseVac, Sejour } from './vacances'
 
 export interface OperationBanque { id: string; date: string; libelle: string; montant: number; paye_par: import('./vacances').Payeur }
@@ -26,7 +26,7 @@ const versDepense = (r: Record<string, unknown>): DepenseVac => ({
   id: r.id as string, sejour_id: r.sejour_id as string, categorie_id: r.categorie_id as string, libelle: r.libelle as string,
   montant: Number(r.montant), date: r.date as string, pour: r.pour as DepenseVac['pour'], paye_par: r.paye_par as DepenseVac['paye_par'],
   devise: r.devise as string, montant_origine: Number(r.montant_origine), taux: Number(r.taux),
-  operation_id: (r.operation_id as string | null) ?? null, ordre: Number(r.ordre),
+  operation_id: (r.operation_id as string | null) ?? null, aller_retour: r.aller_retour === true, ordre: Number(r.ordre),
 })
 const ligneSejour = (s: Partial<Sejour>) => ({
   ...(s.nom !== undefined && { nom: s.nom }), ...(s.debut !== undefined && { debut: s.debut }), ...(s.fin !== undefined && { fin: s.fin }),
@@ -168,6 +168,12 @@ export const useVacances = create<VacancesState>((set, get) => {
       set((st) => ({ depenses: st.depenses.filter((d) => d.id !== id) }))
       ecrire('Suppression de la dépense', () => supabase.from('vac_depenses').delete().eq('id', id))
     },
-    deplacerDepense: (id, categorieId) => get().modifierDepense(id, { categorie_id: categorieId }),
+    // Aller/Retour n'a de sens que dans Transport : hors de cette catégorie, la case est décochée.
+    deplacerDepense: (id, categorieId) => {
+      const dest = get().categories.find((c) => c.id === categorieId)
+      const patch: Partial<DepenseVac> = { categorie_id: categorieId }
+      if (!estTransport(dest)) patch.aller_retour = false
+      get().modifierDepense(id, patch)
+    },
   }
 })

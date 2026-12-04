@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { avancement, ecartDecoupe, enEuros, erreurDecoupe, partsEgales, payeParDepuisCompte, reglement, tauxVersEuro, totauxParCategorie, totauxParPersonne, totalSejour, trierSejours } from './vacances'
+import { avancement, aujourdhuiLocal, horsBudgetJour, joursDuSejour, lettreJour, restantParJour, totauxParJour, ecartDecoupe, enEuros, erreurDecoupe, partsEgales, payeParDepuisCompte, reglement, tauxVersEuro, totauxParCategorie, totauxParPersonne, totalSejour, trierSejours } from './vacances'
 import type { CategorieVac, DepenseVac, Sejour } from './vacances'
 
 const d = (montant: number, pour: DepenseVac['pour'], paye_par: DepenseVac['paye_par'], categorie_id = 'c1'): DepenseVac => ({
   id: Math.random().toString(), sejour_id: 's', categorie_id, libelle: 'x', montant, date: '2026-07-01', pour, paye_par,
-  devise: 'EUR', montant_origine: montant, taux: 1, operation_id: null, ordre: 0,
+  devise: 'EUR', montant_origine: montant, taux: 1, operation_id: null, aller_retour: false, ordre: 0,
 })
 const cats: CategorieVac[] = [{ id: 'c1', sejour_id: 's', nom: 'A', budget: null, ordre: 0 }, { id: 'c2', sejour_id: 's', nom: 'B', budget: null, ordre: 1 }]
 
@@ -98,5 +98,77 @@ describe('payé par depuis le compte', () => {
     expect(payeParDepuisCompte('joffrey')).toBe('joffrey')
     expect(payeParDepuisCompte(undefined)).toBe('joffrey')
     expect(payeParDepuisCompte(null)).toBe('joffrey')
+  })
+})
+
+describe('jours du séjour et budget par jour', () => {
+  const cats: CategorieVac[] = [
+    { id: 'tr', sejour_id: 's', nom: 'Transport', budget: null, ordre: 0 },
+    { id: 'he', sejour_id: 's', nom: 'Hébergement', budget: null, ordre: 1 },
+    { id: 're', sejour_id: 's', nom: 'Restauration', budget: null, ordre: 2 },
+  ]
+  const dd = (montant: number, date: string, categorie_id: string, aller_retour = false): DepenseVac =>
+    ({ ...d(montant, 'couple', 'joffrey', categorie_id), date, aller_retour })
+  const sej = { debut: '2026-12-02', fin: '2026-12-06', budget: 1000 as number | null }
+
+  it('jours de début à fin inclus, et lettre du jour', () => {
+    expect(joursDuSejour('2026-12-02', '2026-12-04')).toEqual(['2026-12-02', '2026-12-03', '2026-12-04'])
+    expect(joursDuSejour('2026-12-04', '2026-12-02')).toEqual([])
+    expect(['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'].map(lettreJour).join('')).toBe('LMMJVSD')
+  })
+  it('traverse un changement d’heure sans sauter ni doubler un jour', () => {
+    expect(joursDuSejour('2026-10-24', '2026-10-27')).toEqual(['2026-10-24', '2026-10-25', '2026-10-26', '2026-10-27'])
+  })
+  it('date locale', () => expect(aujourdhuiLocal(new Date(2026, 11, 4, 23, 59))).toBe('2026-12-04'))
+
+  it('hors budget par jour : Hébergement, et Transport seulement s’il est Aller/Retour', () => {
+    expect(horsBudgetJour(dd(10, '2026-12-02', 'he'), cats)).toBe(true)
+    expect(horsBudgetJour(dd(10, '2026-12-02', 'tr', true), cats)).toBe(true)
+    expect(horsBudgetJour(dd(10, '2026-12-02', 'tr'), cats)).toBe(false)
+    expect(horsBudgetJour(dd(10, '2026-12-02', 're', true), cats)).toBe(false) // la case ne compte que dans Transport
+  })
+  it('total par jour : sans Hébergement ni Transport A/R, jours vides à 0', () => {
+    const t = totauxParJour(sej, [
+      dd(40, '2026-12-02', 're'), dd(25.5, '2026-12-02', 'tr'), dd(300, '2026-12-02', 'he'), dd(80, '2026-12-03', 'tr', true),
+      dd(12, '2026-12-04', 're'), dd(99, '2026-04-01', 're'), // hors séjour : dans aucun jour
+    ], cats)
+    expect(t.map((x) => x.total)).toEqual([65.5, 0, 12, 0, 0])
+    expect(t.map((x) => x.date)[0]).toBe('2026-12-02')
+  })
+
+  it('pas de budget → masqué ; séjour fini → masqué', () => {
+    expect(restantParJour({ ...sej, budget: null }, [], cats, '2026-12-03')).toBeNull()
+    expect(restantParJour(sej, [], cats, '2026-12-07')).toBeNull()
+  })
+  it('avant le séjour : budget ÷ tous les jours, rien pour « aujourd’hui »', () => {
+    expect(restantParJour(sej, [], cats, '2026-11-20')).toEqual({ parJour: 200, restantAujourdhui: null, joursRestants: 5 })
+  })
+  it('avant le séjour : Hébergement et A/R retirés du budget', () => {
+    const r = restantParJour(sej, [dd(300, '2026-10-01', 'he'), dd(100, '2026-10-02', 'tr', true)], cats, '2026-11-20')!
+    expect(r.parJour).toBe(120) // (1000 − 300 − 100) / 5
+  })
+  it('avant le séjour : une dépense déjà faite (non exclue) réduit l’enveloppe', () => {
+    expect(restantParJour(sej, [dd(50, '2026-11-10', 're')], cats, '2026-11-20')!.parJour).toBe(190)
+  })
+  it('le premier jour : tous les jours restent, dépensé du jour retranché du restant', () => {
+    const r = restantParJour(sej, [dd(30, '2026-12-02', 're')], cats, '2026-12-02')!
+    expect(r).toEqual({ parJour: 200, restantAujourdhui: 170, joursRestants: 5 })
+  })
+  it('en cours de séjour : le dépensé des jours passés répartit le reste sur les jours restants', () => {
+    // budget 1000, hébergement 400 + A/R 100 retirés → 500 ; dépensé avant aujourd’hui (12-04) : 60 + 40 = 100 ; reste 400 / 3 jours (4, 5, 6)
+    const dep = [dd(400, '2026-12-02', 'he'), dd(100, '2026-12-02', 'tr', true), dd(60, '2026-12-02', 're'), dd(40, '2026-12-03', 're'), dd(20, '2026-12-04', 're')]
+    const r = restantParJour(sej, dep, cats, '2026-12-04')!
+    expect(r.joursRestants).toBe(3)
+    expect(r.parJour).toBe(133.33)
+    expect(r.restantAujourdhui).toBe(113.33) // 133,33 − 20 dépensés aujourd’hui
+  })
+  it('dépassement : enveloppe négative', () => {
+    const r = restantParJour(sej, [dd(1100, '2026-12-02', 're')], cats, '2026-12-03')!
+    expect(r.parJour).toBe(-25) // (1000 − 1100) / 4 jours : 03, 04, 05, 06
+    expect(r.restantAujourdhui).toBe(-25)
+  })
+  it('dernier jour : tout le reste est pour aujourd’hui', () => {
+    const r = restantParJour(sej, [dd(900, '2026-12-02', 're'), dd(10, '2026-12-06', 're')], cats, '2026-12-06')!
+    expect(r).toEqual({ parJour: 100, restantAujourdhui: 90, joursRestants: 1 })
   })
 })

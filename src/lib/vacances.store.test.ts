@@ -30,7 +30,7 @@ describe('store Vacances', () => {
     expect((appels.find((a) => a.table === 'vac_categories')!.payload as { user_id: string }[]).every((c) => c.user_id === 'honorine')).toBe(true)
   })
   it('une dépense déplacée met à jour sa catégorie', async () => {
-    useVacances.getState().ajouterDepense({ sejour_id: 's', categorie_id: 'a', libelle: 'x', montant: 5, date: '2026-07-01', pour: 'couple', paye_par: 'joffrey', devise: 'EUR', montant_origine: 5, taux: 1, operation_id: null })
+    useVacances.getState().ajouterDepense({ sejour_id: 's', categorie_id: 'a', libelle: 'x', montant: 5, date: '2026-07-01', pour: 'couple', paye_par: 'joffrey', devise: 'EUR', montant_origine: 5, taux: 1, operation_id: null, aller_retour: false })
     const id = useVacances.getState().depenses[0]!.id
     useVacances.getState().deplacerDepense(id, 'b')
     await flush()
