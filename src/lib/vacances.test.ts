@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { avancement, aujourdhuiLocal, horsBudgetJour, joursDuSejour, lettreJour, restantParJour, totauxParJour, ecartDecoupe, enEuros, erreurDecoupe, partsEgales, payeParDepuisCompte, reglement, tauxVersEuro, totauxParCategorie, totauxParPersonne, totalSejour, trierSejours } from './vacances'
+import { anneauJourDepasse, avancement, aujourdhuiLocal, horsBudgetJour, joursDuSejour, lettreJour, ratioAnneauJour, restantParJour, texteAnneauJour, totauxParJour, trierDepenses, ecartDecoupe, enEuros, erreurDecoupe, partsEgales, payeParDepuisCompte, reglement, tauxVersEuro, totauxParCategorie, totauxParPersonne, totalSejour, trierSejours } from './vacances'
 import type { CategorieVac, DepenseVac, Sejour } from './vacances'
 
 const d = (montant: number, pour: DepenseVac['pour'], paye_par: DepenseVac['paye_par'], categorie_id = 'c1'): DepenseVac => ({
@@ -141,7 +141,7 @@ describe('jours du séjour et budget par jour', () => {
     expect(restantParJour(sej, [], cats, '2026-12-07')).toBeNull()
   })
   it('avant le séjour : budget ÷ tous les jours, rien pour « aujourd’hui »', () => {
-    expect(restantParJour(sej, [], cats, '2026-11-20')).toEqual({ parJour: 200, restantAujourdhui: null, joursRestants: 5 })
+    expect(restantParJour(sej, [], cats, '2026-11-20')).toEqual({ parJour: 200, depenseAujourdhui: 0, restantAujourdhui: null, joursRestants: 5 })
   })
   it('avant le séjour : Hébergement et A/R retirés du budget', () => {
     const r = restantParJour(sej, [dd(300, '2026-10-01', 'he'), dd(100, '2026-10-02', 'tr', true)], cats, '2026-11-20')!
@@ -152,7 +152,7 @@ describe('jours du séjour et budget par jour', () => {
   })
   it('le premier jour : tous les jours restent, dépensé du jour retranché du restant', () => {
     const r = restantParJour(sej, [dd(30, '2026-12-02', 're')], cats, '2026-12-02')!
-    expect(r).toEqual({ parJour: 200, restantAujourdhui: 170, joursRestants: 5 })
+    expect(r).toEqual({ parJour: 200, depenseAujourdhui: 30, restantAujourdhui: 170, joursRestants: 5 })
   })
   it('en cours de séjour : le dépensé des jours passés répartit le reste sur les jours restants', () => {
     // budget 1000, hébergement 400 + A/R 100 retirés → 500 ; dépensé avant aujourd’hui (12-04) : 60 + 40 = 100 ; reste 400 / 3 jours (4, 5, 6)
@@ -160,6 +160,7 @@ describe('jours du séjour et budget par jour', () => {
     const r = restantParJour(sej, dep, cats, '2026-12-04')!
     expect(r.joursRestants).toBe(3)
     expect(r.parJour).toBe(133.33)
+    expect(r.depenseAujourdhui).toBe(20)
     expect(r.restantAujourdhui).toBe(113.33) // 133,33 − 20 dépensés aujourd’hui
   })
   it('dépassement : enveloppe négative', () => {
@@ -169,6 +170,58 @@ describe('jours du séjour et budget par jour', () => {
   })
   it('dernier jour : tout le reste est pour aujourd’hui', () => {
     const r = restantParJour(sej, [dd(900, '2026-12-02', 're'), dd(10, '2026-12-06', 're')], cats, '2026-12-06')!
-    expect(r).toEqual({ parJour: 100, restantAujourdhui: 90, joursRestants: 1 })
+    expect(r).toEqual({ parJour: 100, depenseAujourdhui: 10, restantAujourdhui: 90, joursRestants: 1 })
+  })
+})
+
+describe('anneau du jour', () => {
+  it('vide sans dépense', () => {
+    expect(ratioAnneauJour(0, 45)).toBe(0)
+    expect(anneauJourDepasse(0, 45)).toBe(false)
+    expect(texteAnneauJour(0, 45)).toBe('0 / 45 €')
+  })
+  it('remplissage proportionnel', () => {
+    expect(ratioAnneauJour(32, 45)).toBeCloseTo(32 / 45)
+    expect(anneauJourDepasse(32, 45)).toBe(false)
+    expect(texteAnneauJour(32, 45)).toBe('32 / 45 €')
+  })
+  it('pile à 100 % : anneau plein, ambre', () => {
+    expect(ratioAnneauJour(45, 45)).toBe(1)
+    expect(anneauJourDepasse(45, 45)).toBe(true)
+  })
+  it('dépassement : anneau plein, ambre, le montant dépassé reste affiché', () => {
+    expect(ratioAnneauJour(60, 45)).toBe(1)
+    expect(anneauJourDepasse(60, 45)).toBe(true)
+    expect(texteAnneauJour(60, 45)).toBe('60 / 45 €')
+  })
+  it('enveloppe nulle ou négative, sans dépense : anneau vide', () => {
+    expect(ratioAnneauJour(0, 0)).toBe(0)
+    expect(ratioAnneauJour(0, -25)).toBe(0)
+    expect(anneauJourDepasse(0, 0)).toBe(false)
+    expect(anneauJourDepasse(0, -25)).toBe(false)
+    expect(texteAnneauJour(0, -25)).toBe('0 / 0 €')
+  })
+  it('enveloppe nulle ou négative, avec dépense : anneau plein ambre, budget affiché 0', () => {
+    expect(ratioAnneauJour(20, 0)).toBe(1)
+    expect(ratioAnneauJour(20, -25)).toBe(1)
+    expect(anneauJourDepasse(20, 0)).toBe(true)
+    expect(texteAnneauJour(20, -25)).toBe('20 / 0 €')
+  })
+  it('libellé avec décimales', () => {
+    expect(texteAnneauJour(20, 133.33)).toBe('20 / 133,33 €')
+  })
+})
+
+describe('tri des dépenses d’une catégorie', () => {
+  const x = (id: string, date: string, ordre: number): DepenseVac =>
+    ({ ...d(1, 'couple', 'joffrey'), id, date, ordre })
+  it('du plus récent au plus ancien, et à date égale la plus récemment créée en premier', () => {
+    const l = trierDepenses([x('a', '2026-12-03', 2), x('b', '2026-12-05', 0), x('c', '2026-12-03', 5), x('d', '2026-12-04', 1)])
+    expect(l.map((i) => i.id)).toEqual(['b', 'd', 'c', 'a'])
+  })
+  it('ne mute pas la liste d’origine', () => {
+    const src = [x('a', '2026-12-03', 0), x('b', '2026-12-04', 1)]
+    trierDepenses(src)
+    expect(src.map((i) => i.id)).toEqual(['a', 'b'])
   })
 })

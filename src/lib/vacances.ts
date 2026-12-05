@@ -177,6 +177,8 @@ export function totauxParJour(sejour: Pick<Sejour, 'debut' | 'fin'>, d: DepenseV
 export interface RestantJour {
   /** Enveloppe par jour : (budget − Hébergement − Transport A/R − dépensé avant aujourd'hui) ÷ jours restants. */
   parJour: number
+  /** Dépensé aujourd'hui, hors Hébergement et Transport A/R ; 0 avant le séjour. */
+  depenseAujourdhui: number
   /** Ce qu'il reste pour aujourd'hui : l'enveloppe moins le dépensé du jour ; null avant le séjour. */
   restantAujourdhui: number | null
   joursRestants: number
@@ -198,7 +200,32 @@ export function restantParJour(
   const parJour = Math.round((cents(sejour.budget) - reserve - avant) / joursRestants) / 100
   const enSejour = aujourdhui >= sejour.debut
   const duJour = dedans.filter((x) => x.date === aujourdhui).reduce((s, x) => s + cents(x.montant), 0)
-  return { parJour, restantAujourdhui: enSejour ? deCents(cents(parJour) - duJour) : null, joursRestants }
+  return { parJour, depenseAujourdhui: enSejour ? deCents(duJour) : 0, restantAujourdhui: enSejour ? deCents(cents(parJour) - duJour) : null, joursRestants }
+}
+
+
+/** Remplissage de l'anneau du jour (0..1). Enveloppe ≤ 0 : plein dès qu'il y a une dépense. */
+export function ratioAnneauJour(depense: number, enveloppe: number): number {
+  if (enveloppe > 0) return Math.min(1, Math.max(0, depense / enveloppe))
+  return depense > 0 ? 1 : 0
+}
+
+/** Ambre seulement si le budget du jour est atteint ou dépassé. Enveloppe ≤ 0 : dès la première dépense. */
+export function anneauJourDepasse(depense: number, enveloppe: number): boolean {
+  if (enveloppe > 0) return depense >= enveloppe
+  return depense > 0
+}
+
+/** Libellé au centre de l'anneau, par ex. « 32 / 45 € ». Une enveloppe négative s'affiche comme 0. */
+export function texteAnneauJour(depense: number, enveloppe: number): string {
+  const court = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })
+  return `${court(depense)} / ${court(Math.max(0, enveloppe))} €`
+}
+
+
+/** Dans une catégorie : de la plus récente à la plus ancienne (date, puis ordre de création). */
+export function trierDepenses(d: DepenseVac[]): DepenseVac[] {
+  return [...d].sort((a, b) => b.date.localeCompare(a.date) || b.ordre - a.ordre)
 }
 
 // --- Affichage -----------------------------------------------------------------------------------

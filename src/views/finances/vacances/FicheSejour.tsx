@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Landmark, Pencil, Plus } from 'lucide-react'
 import { useVacances } from '../../../lib/vacances.store'
-import { aujourdhuiLocal, avancement, eur, lettreJour, libellePayeur, libellePour, reglement, restantParJour, totalSejour, totauxParCategorie, totauxParJour, totauxParPersonne, POURS } from '../../../lib/vacances'
+import { anneauJourDepasse, aujourdhuiLocal, avancement, eur, lettreJour, libellePayeur, libellePour, ratioAnneauJour, reglement, restantParJour, texteAnneauJour, totalSejour, totauxParCategorie, totauxParJour, totauxParPersonne, trierDepenses, POURS } from '../../../lib/vacances'
 import type { DepenseVac } from '../../../lib/vacances'
 import { PastilleSejour } from './icones'
 import { useGlisserDepense } from './useGlisserDepense'
@@ -22,6 +22,34 @@ function BarreBudget({ reel, budget }: { reel: number; budget: number | null }) 
   return (
     <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line" role="img" aria-label={`Budget consommé à ${Math.round(a.part * 100)} %`}>
       <span className={`block h-full rounded-full ${a.depasse ? 'bg-bad' : 'bg-ink-3'}`} style={{ width: `${a.part * 100}%` }} />
+    </div>
+  )
+}
+
+
+/** Anneau « dépensé du jour / enveloppe du jour ». Ambre seulement en cas de dépassement. */
+function AnneauJour({ depense, enveloppe }: { depense: number; enveloppe: number }) {
+  const taille = 104, trait = 6
+  const r = taille / 2 - trait / 2
+  const circ = 2 * Math.PI * r
+  const ratio = ratioAnneauJour(depense, enveloppe)
+  const depasse = anneauJourDepasse(depense, enveloppe)
+  const trace = ratio * circ
+  return (
+    <div className="mx-auto flex shrink-0 justify-center sm:mx-0" role="img"
+      aria-label={`Dépensé aujourd’hui ${eur(depense)} sur ${eur(Math.max(0, enveloppe))}${depasse ? ', budget dépassé' : ''}`}>
+      <span className="relative inline-flex items-center justify-center" style={{ width: taille, height: taille }}>
+        <svg width={taille} height={taille} viewBox={`0 0 ${taille} ${taille}`} className="absolute inset-0" aria-hidden>
+          <circle cx={taille / 2} cy={taille / 2} r={r} fill="none" stroke="var(--color-line-2)" strokeWidth={trait} />
+          <circle cx={taille / 2} cy={taille / 2} r={r} fill="none" stroke={depasse ? 'var(--color-sun)' : 'var(--color-ink-3)'}
+            strokeWidth={trait} strokeLinecap={trace > 0 ? 'round' : 'butt'}
+            strokeDasharray={`${trace.toFixed(2)} ${circ.toFixed(2)}`}
+            transform={`rotate(-90 ${taille / 2} ${taille / 2})`} />
+        </svg>
+        <span className={`relative max-w-[4.75rem] text-center text-[12px] font-medium leading-tight tabular-nums ${depasse ? 'text-sun-soft' : 'text-ink'}`}>
+          {texteAnneauJour(depense, enveloppe)}
+        </span>
+      </span>
     </div>
   )
 }
@@ -96,26 +124,31 @@ export function FicheSejour() {
           ))}
         </dl>
 
-        <div className="space-y-2.5 border-t border-line pt-3">
-          <ul aria-label="Dépensé chaque jour" className="grid gap-y-2"
-            style={{ gridTemplateColumns: `repeat(${colonnes}, minmax(0, 1fr))`, maxWidth: `${colonnes * 3.75}rem` }}>
-            {Array.from({ length: decalage }, (_, i) => <li key={`v${i}`} aria-hidden />)}
-            {jours.map((j) => {
-              const auj = j.date === aujourdhui
-              return (
-                <li key={j.date} title={court(j.date)} className={`flex flex-col items-center gap-1 rounded-lg px-0.5 py-1 ${auj ? 'bg-panel-3 ring-1 ring-sun/40' : ''}`}>
-                  <span className={`text-xs font-medium ${auj ? 'text-sun-soft' : 'text-ink-3'}`}>{lettreJour(j.date)}</span>
-                  <span className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${j.total > 0 ? 'bg-panel-2 text-ink' : 'text-ink-3/60'}`}>
-                    {j.total > 0 ? Math.round(j.total).toLocaleString('fr-FR') : '—'}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-          {restant && (
+        <div className="space-y-3 border-t border-line pt-3">
+          <div className={restant && restant.restantAujourdhui != null ? 'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between' : ''}>
+            <ul aria-label="Dépensé chaque jour" className="grid gap-y-2"
+              style={{ gridTemplateColumns: `repeat(${colonnes}, minmax(0, 1fr))`, maxWidth: `${colonnes * 3.75}rem` }}>
+              {Array.from({ length: decalage }, (_, i) => <li key={`v${i}`} aria-hidden />)}
+              {jours.map((j) => {
+                const auj = j.date === aujourdhui
+                return (
+                  <li key={j.date} title={court(j.date)} className={`flex flex-col items-center gap-1 rounded-lg px-0.5 py-1 ${auj ? 'bg-panel-3 ring-1 ring-sun/40' : ''}`}>
+                    <span className={`text-xs font-medium ${auj ? 'text-sun-soft' : 'text-ink-3'}`}>{lettreJour(j.date)}</span>
+                    <span className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${j.total > 0 ? 'bg-panel-2 text-ink' : 'text-ink-3/60'}`}>
+                      {j.total > 0 ? Math.round(j.total).toLocaleString('fr-FR') : '—'}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+            {restant && restant.restantAujourdhui != null && (
+              <AnneauJour depense={restant.depenseAujourdhui} enveloppe={restant.parJour} />
+            )}
+          </div>
+          {restant && restant.restantAujourdhui == null && (
             <p className="flex items-baseline justify-between gap-2 text-sm">
-              <span className="text-ink-3">{restant.restantAujourdhui == null ? 'Par jour' : 'Restant aujourd’hui'}</span>
-              <span className={`font-medium tabular-nums ${(restant.restantAujourdhui ?? restant.parJour) < 0 ? 'text-bad' : 'text-sun-soft'}`}>{eur(restant.restantAujourdhui ?? restant.parJour)}</span>
+              <span className="text-ink-3">Par jour</span>
+              <span className={`font-medium tabular-nums ${restant.parJour < 0 ? 'text-bad' : 'text-sun-soft'}`}>{eur(restant.parJour)}</span>
             </p>
           )}
         </div>
@@ -135,7 +168,7 @@ export function FicheSejour() {
 
       <div className="grid items-start gap-3 lg:grid-cols-2">
         {categories.map((c) => {
-          const lignes = depenses.filter((d) => d.categorie_id === c.id).sort((a, b) => a.date.localeCompare(b.date) || a.ordre - b.ordre)
+          const lignes = trierDepenses(depenses.filter((d) => d.categorie_id === c.id))
           const cible = glisse?.cible === c.id
           return (
             <section key={c.id} data-cat={c.id}
@@ -150,14 +183,14 @@ export function FicheSejour() {
                 </button>
                 <button onClick={() => setDepense({ cat: c.id })} className="btn-ghost -mt-0.5 p-1.5" aria-label={`Ajouter une dépense à ${c.nom}`}><Plus size={14} /></button>
               </header>
-              <ul className="mt-2 min-h-8 divide-y divide-line">
-                {lignes.map((d) => (
+              <ul className="mt-2 min-h-8">
+                {lignes.map((d, i) => (
                   <li key={d.id} data-ligne={d.id}
                     onPointerDown={(e) => debut(e, d.id, `${d.libelle} · ${eur(d.montant)}`)}
                     onContextMenu={(e) => e.preventDefault()}
                     onClick={() => { if (!vientDeGlisser.current) setDepense({ d }) }}
                     style={{ WebkitTouchCallout: 'none', userSelect: 'none' }}
-                    className={`flex cursor-pointer items-center gap-3 py-2 ${glisse?.id === d.id ? 'opacity-30' : ''}`}>
+                    className={`flex cursor-pointer items-center gap-3 py-2 ${i > 0 && lignes[i - 1]!.date !== d.date ? 'border-t border-sun/25' : ''} ${glisse?.id === d.id ? 'opacity-30' : ''}`}>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm">{d.libelle}</span>
                       <span className="block truncate text-xs text-ink-3">
