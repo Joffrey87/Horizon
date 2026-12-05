@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { anneauJourDepasse, avancement, aujourdhuiLocal, horsBudgetJour, joursDuSejour, lettreJour, ratioAnneauJour, restantParJour, texteAnneauJour, totauxParJour, trierDepenses, depensesDuJour, ecartDecoupe, enEuros, erreurDecoupe, partsEgales, payeParDepuisCompte, reglement, tauxVersEuro, totauxParCategorie, totauxParPersonne, totalSejour, trierSejours } from './vacances'
+import { anneauJourDepasse, avancement, aujourdhuiLocal, dateDepenseParDefaut, horsBudgetJour, joursDuSejour, lettreJour, ratioAnneauJour, restantParJour, texteAnneauJour, totauxParJour, trierDepenses, depensesDuJour, ecartDecoupe, enEuros, erreurDecoupe, partsEgales, payeParDepuisCompte, reglement, tauxVersEuro, totauxParCategorie, totauxParPersonne, totalSejour, trierSejours } from './vacances'
 import type { CategorieVac, DepenseVac, Sejour } from './vacances'
 
 const d = (montant: number, pour: DepenseVac['pour'], paye_par: DepenseVac['paye_par'], categorie_id = 'c1'): DepenseVac => ({
@@ -248,5 +248,23 @@ describe('filtre par jour', () => {
     const dep = [dd(400, '2026-12-02', 'he'), dd(100, '2026-12-02', 'tr', true), dd(60, '2026-12-02', 're'), dd(40, '2026-12-03', 're')]
     const r = restantParJour(sej, dep, cats, '2026-12-03')!
     expect(r).toEqual({ parJour: 110, depenseAujourdhui: 40, restantAujourdhui: 70, joursRestants: 4 })
+  })
+})
+
+describe('date par défaut d’une nouvelle dépense', () => {
+  const sej = { debut: '2026-12-03', fin: '2026-12-06' }
+
+  it('pendant le séjour : aujourd’hui, pas le premier jour (bug : tout au 3/12)', () => {
+    // L’ancien repli `depense?.date ?? sejour.debut` aurait renvoyé 2026-12-03.
+    expect(dateDepenseParDefaut(sej, '2026-12-05')).toBe('2026-12-05')
+    expect(dateDepenseParDefaut(sej, '2026-12-03')).toBe('2026-12-03')
+    expect(dateDepenseParDefaut(sej, '2026-12-06')).toBe('2026-12-06')
+  })
+  it('avant le séjour : le début ; après : la fin', () => {
+    expect(dateDepenseParDefaut(sej, '2026-12-01')).toBe('2026-12-03')
+    expect(dateDepenseParDefaut(sej, '2026-12-08')).toBe('2026-12-06')
+  })
+  it('un jour filtré prime sur aujourd’hui', () => {
+    expect(dateDepenseParDefaut(sej, '2026-12-05', '2026-12-04')).toBe('2026-12-04')
   })
 })

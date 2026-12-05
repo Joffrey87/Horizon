@@ -167,6 +167,19 @@ export function aujourdhuiLocal(now = new Date()): string {
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`
 }
 
+
+/** Date proposée pour une nouvelle dépense : le jour filtré, sinon aujourd'hui borné au séjour. */
+export function dateDepenseParDefaut(
+  sejour: Pick<Sejour, 'debut' | 'fin'>,
+  aujourdhui: string,
+  dateInitiale?: string | null,
+): string {
+  if (dateInitiale) return dateInitiale
+  if (aujourdhui < sejour.debut) return sejour.debut
+  if (aujourdhui > sejour.fin) return sejour.fin
+  return aujourdhui
+}
+
 /** Dépensé chaque jour du séjour, hors Hébergement et Transport Aller/Retour. */
 export function totauxParJour(sejour: Pick<Sejour, 'debut' | 'fin'>, d: DepenseVac[], cats: CategorieVac[]): { date: string; total: number }[] {
   const par = new Map<string, number>()

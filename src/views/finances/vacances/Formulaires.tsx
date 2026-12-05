@@ -5,7 +5,7 @@ import { useHorizon } from '../../../lib/store'
 import { useVacances } from '../../../lib/vacances.store'
 import type { OperationBanque } from '../../../lib/vacances.store'
 import {
-  DEVISES, POURS, PAYEURS, ecartDecoupe, enEuros, erreurDecoupe, eur, nombre, estTransport, operationsDejaPrises, payeParDepuisCompte, tauxVersEuro,
+  DEVISES, POURS, PAYEURS, aujourdhuiLocal, dateDepenseParDefaut, ecartDecoupe, enEuros, erreurDecoupe, eur, nombre, estTransport, operationsDejaPrises, payeParDepuisCompte, tauxVersEuro,
 } from '../../../lib/vacances'
 import type { CategorieVac, DepenseVac, PartDecoupe, Payeur, Pour, Sejour } from '../../../lib/vacances'
 import { ICONES_SEJOUR, PastilleSejour, reduireImage } from './icones'
@@ -147,7 +147,7 @@ export function DepenseForm({ sejour, categories, depense, categorieId, dateInit
   const [montant, setMontant] = useState(depense ? String(depense.montant_origine).replace('.', ',') : '')
   const [devise, setDevise] = useState(depense?.devise ?? 'EUR')
   const [taux, setTaux] = useState(depense && depense.devise !== 'EUR' ? String(depense.taux).replace('.', ',') : '')
-  const [date, setDate] = useState(depense?.date ?? dateInitiale ?? sejour.debut)
+  const [date, setDate] = useState(depense?.date ?? dateDepenseParDefaut(sejour, aujourdhuiLocal(), dateInitiale))
   const [pour, setPour] = useState<Pour>(depense?.pour ?? 'couple')
   const [payePar, setPayePar] = useState<Payeur>(depense?.paye_par ?? 'joffrey')
   const [cat, setCat] = useState(depense?.categorie_id ?? categorieId ?? categories[0]?.id ?? '')
