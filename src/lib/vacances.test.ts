@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { anneauJourDepasse, avancement, aujourdhuiLocal, horsBudgetJour, joursDuSejour, lettreJour, ratioAnneauJour, restantParJour, texteAnneauJour, totauxParJour, trierDepenses, ecartDecoupe, enEuros, erreurDecoupe, partsEgales, payeParDepuisCompte, reglement, tauxVersEuro, totauxParCategorie, totauxParPersonne, totalSejour, trierSejours } from './vacances'
+import { anneauJourDepasse, avancement, aujourdhuiLocal, horsBudgetJour, joursDuSejour, lettreJour, ratioAnneauJour, restantParJour, texteAnneauJour, totauxParJour, trierDepenses, depensesDuJour, ecartDecoupe, enEuros, erreurDecoupe, partsEgales, payeParDepuisCompte, reglement, tauxVersEuro, totauxParCategorie, totauxParPersonne, totalSejour, trierSejours } from './vacances'
 import type { CategorieVac, DepenseVac, Sejour } from './vacances'
 
 const d = (montant: number, pour: DepenseVac['pour'], paye_par: DepenseVac['paye_par'], categorie_id = 'c1'): DepenseVac => ({
@@ -223,5 +223,30 @@ describe('tri des dépenses d’une catégorie', () => {
     const src = [x('a', '2026-12-03', 0), x('b', '2026-12-04', 1)]
     trierDepenses(src)
     expect(src.map((i) => i.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('filtre par jour', () => {
+  const cats: CategorieVac[] = [
+    { id: 'tr', sejour_id: 's', nom: 'Transport', budget: null, ordre: 0 },
+    { id: 'he', sejour_id: 's', nom: 'Hébergement', budget: null, ordre: 1 },
+    { id: 're', sejour_id: 's', nom: 'Restauration', budget: null, ordre: 2 },
+  ]
+  const dd = (montant: number, date: string, categorie_id: string, aller_retour = false): DepenseVac =>
+    ({ ...d(montant, 'couple', 'joffrey', categorie_id), date, aller_retour })
+  const sej = { debut: '2026-12-02', fin: '2026-12-06', budget: 1000 as number | null }
+
+  it('sans filtre : toutes les dépenses ; avec un jour : seulement celles de ce jour', () => {
+    const l = [dd(10, '2026-12-02', 're'), dd(20, '2026-12-03', 're'), dd(5, '2026-12-03', 'tr')]
+    expect(depensesDuJour(l, null)).toHaveLength(3)
+    expect(depensesDuJour(l, '2026-12-03').map((x) => x.montant)).toEqual([20, 5])
+    expect(depensesDuJour(l, '2026-12-05')).toEqual([])
+  })
+  it('anneau d’un jour passé : même formule qu’à cette date (enveloppe historique)', () => {
+    // le 3 déc., il restait 4 jours ; dépensé avant : 60 ; hébergement 400 + A/R 100 retirés
+    // enveloppe = (1000 − 400 − 100 − 60) / 4 = 110 ; dépensé ce jour 40 → restant 70
+    const dep = [dd(400, '2026-12-02', 'he'), dd(100, '2026-12-02', 'tr', true), dd(60, '2026-12-02', 're'), dd(40, '2026-12-03', 're')]
+    const r = restantParJour(sej, dep, cats, '2026-12-03')!
+    expect(r).toEqual({ parJour: 110, depenseAujourdhui: 40, restantAujourdhui: 70, joursRestants: 4 })
   })
 })

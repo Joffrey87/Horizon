@@ -228,6 +228,10 @@ export function trierDepenses(d: DepenseVac[]): DepenseVac[] {
   return [...d].sort((a, b) => b.date.localeCompare(a.date) || b.ordre - a.ordre)
 }
 
+/** Dépenses d'un jour donné ; toutes si jour est null (aucun filtre). */
+export const depensesDuJour = (d: DepenseVac[], jour: string | null) =>
+  jour ? d.filter((x) => x.date === jour) : d
+
 // --- Affichage -----------------------------------------------------------------------------------
 
 export const eur = (n: number) => `${n.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} €`

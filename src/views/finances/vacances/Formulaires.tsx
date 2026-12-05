@@ -139,15 +139,15 @@ export function CategorieForm({ sejourId, categorie, vide, onClose }: { sejourId
 }
 
 // ---------------------------------------------------------------- Dépense
-export function DepenseForm({ sejour, categories, depense, categorieId, onClose }: {
-  sejour: Sejour; categories: CategorieVac[]; depense?: DepenseVac; categorieId?: string; onClose: () => void
+export function DepenseForm({ sejour, categories, depense, categorieId, dateInitiale, onClose }: {
+  sejour: Sejour; categories: CategorieVac[]; depense?: DepenseVac; categorieId?: string; dateInitiale?: string; onClose: () => void
 }) {
   const { ajouterDepense, modifierDepense, supprimerDepense } = useVacances()
   const [libelle, setLibelle] = useState(depense?.libelle ?? '')
   const [montant, setMontant] = useState(depense ? String(depense.montant_origine).replace('.', ',') : '')
   const [devise, setDevise] = useState(depense?.devise ?? 'EUR')
   const [taux, setTaux] = useState(depense && depense.devise !== 'EUR' ? String(depense.taux).replace('.', ',') : '')
-  const [date, setDate] = useState(depense?.date ?? (sejour.debut))
+  const [date, setDate] = useState(depense?.date ?? dateInitiale ?? sejour.debut)
   const [pour, setPour] = useState<Pour>(depense?.pour ?? 'couple')
   const [payePar, setPayePar] = useState<Payeur>(depense?.paye_par ?? 'joffrey')
   const [cat, setCat] = useState(depense?.categorie_id ?? categorieId ?? categories[0]?.id ?? '')
