@@ -18,6 +18,7 @@ import { IconeProjet } from '../../components/IconeProjet'
 import type { Step, Task } from '../../lib/types'
 import { EVENT_DEFAULT_COLOR, MassPickCtx, dragData, readDrag, remplaProposeOn, stepsForDay, survol, veutCopier, type MoveFn } from './partage'
 import { RemplaChip } from './DayCell'
+import { useAgendaVisible } from './filtres'
 
 // ---- Vue Semaine : uniquement des briques empilées -------------------------
 // Pas de grille horaire ni de colonne des heures : l'heure est écrite dans la
@@ -38,6 +39,7 @@ export function SemaineBriques({ anchor, onEdit, onCreate, onStep, onMove, onOpe
   onOpenDay: (d: Date) => void
 }) {
   const s = useHorizon()
+  const vis = useAgendaVisible()
   const positionsBriques = usePositionsBriques()
   const [largeur, setLargeur] = useLargeurAPlanifier()
   const telephone = useMediaQuery('(max-width: 767px)')
@@ -49,13 +51,13 @@ export function SemaineBriques({ anchor, onEdit, onCreate, onStep, onMove, onOpe
   const affiches = telephone ? jours.slice(0, 6) : jours
   const dimanche = jours[6]!
   const aDimanche = telephone
-    && tasksForDay(s.tasks, dimanche).filter((t) => spanPart(t, iso(dimanche)) === 'single').length + stepsForDay(s.steps, dimanche).length + birthdaysForDay(s.birthdays, dimanche).length > 0
+    && tasksForDay(vis.tasks, dimanche).filter((t) => spanPart(t, iso(dimanche)) === 'single').length + stepsForDay(vis.steps, dimanche).length + birthdaysForDay(s.birthdays, dimanche).length > 0
 
   // Téléphone : jamais de défilement. Si une semaine très chargée dépasse la hauteur disponible, les briques se
   // resserrent d'un cran (0 normal → 1 serré : heure sur la ligne du titre → 2 une seule ligne), jusqu'à tenir.
   const [niveau, setNiveau] = useState<Niveau>(0)
   const defile = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => { setNiveau(0) }, [anchor, s.tasks, s.steps, s.birthdays, telephone])
+  useLayoutEffect(() => { setNiveau(0) }, [anchor, vis.tasks, vis.steps, s.birthdays, telephone])
   const [taille, setTaille] = useState(0)   // change à chaque redimensionnement : on re-mesure
   useEffect(() => {
     const raz = () => { setNiveau(0); setTaille((n) => n + 1) }
@@ -65,7 +67,7 @@ export function SemaineBriques({ anchor, onEdit, onCreate, onStep, onMove, onOpe
   useLayoutEffect(() => {
     const el = defile.current
     if (telephone && el && el.scrollHeight > el.clientHeight + 1 && niveau < 2) setNiveau((n) => (n < 2 ? ((n + 1) as Niveau) : n))
-  }, [niveau, taille, anchor, s.tasks, s.steps, s.birthdays, telephone])
+  }, [niveau, taille, anchor, vis.tasks, vis.steps, s.birthdays, telephone])
 
   return (
     <PositionsCtx.Provider value={positionsBriques}>
@@ -96,7 +98,7 @@ export function SemaineBriques({ anchor, onEdit, onCreate, onStep, onMove, onOpe
 function BandeauxSemaine({ jours, tel, onEdit }: { jours: Date[]; tel: boolean; onEdit: (t: Task) => void }) {
   const s = useHorizon()
   const debut = iso(jours[0]!), fin = iso(jours[6]!)
-  const multi = s.tasks
+  const multi = useAgendaVisible().tasks
     .filter((t) => t.scheduled_date && t.end_date && t.end_date > t.scheduled_date && t.scheduled_date <= fin && t.end_date >= debut)
     .sort((a, b) => a.scheduled_date!.localeCompare(b.scheduled_date!) || b.end_date!.localeCompare(a.end_date!) || a.id.localeCompare(b.id))
   if (multi.length === 0) return null
@@ -147,18 +149,19 @@ function ColonneJour({ day, mode, niveau, colonne, onEdit, onCreate, onStep, onM
   const d = iso(day)
   const today = isToday(day)
   // Téléphone : la garde CAPS du jour devient une bande pleine (voir BandeService), pas une brique.
-  const bande = bandeService(s.tasks, d)
-  const tacheBande = bande ? s.tasks.find((t) => t.id === bande.id) : undefined
+  const vis = useAgendaVisible()
+  const bande = bandeService(vis.tasks, d)
+  const tacheBande = bande ? vis.tasks.find((t) => t.id === bande.id) : undefined
   const couleurBande = tacheBande
     ? couleurProjet(tacheBande.project_id ? s.projects.find((p) => p.id === tacheBande.project_id) : undefined, s.domains)
       ?? s.domains.find((x) => x.id === (tacheBande.domain_id ?? s.projects.find((p) => p.id === tacheBande.project_id)?.domain_id))?.color
       ?? EVENT_DEFAULT_COLOR
     : EVENT_DEFAULT_COLOR
-  const taches = [...tasksForDay(s.tasks, day)]
+  const taches = [...tasksForDay(vis.tasks, day)]
     .filter((t) => t.id !== bande?.id && spanPart(t, d) === 'single')   // multi-jours : bandeau en haut de semaine
     .map((t) => ({ t, span: false }))
     .sort((a, b) => ordreSemaine(a.t, b.t, a.span, b.span))
-  const steps = stepsForDay(s.steps, day)
+  const steps = stepsForDay(vis.steps, day)
   const anniv = birthdaysForDay(s.birthdays, day)
   const fete = s.settings?.catholic_feasts !== false ? feastOnDay(day) : null
   const rawMass = firstFridayOrSaturday(day)

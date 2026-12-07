@@ -149,11 +149,15 @@ export function Modal({ open, onClose, title, children, wide = false, compact = 
    *  rester visible sans défiler. */
   compact?: boolean
 }) {
+  const fondPresse = useRef(false)
   if (!open) return null
   return createPortal(
     <div className={`fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm ${compact ? 'p-2 sm:p-3' : 'p-4'}`}
       style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
-      onClick={onClose}>
+      // Ne ferme que si le clic a COMMENCÉ sur le fond : sélectionner du texte
+      // dans la fenêtre en relâchant la souris dehors ne doit pas la fermer.
+      onPointerDown={(e) => { fondPresse.current = e.target === e.currentTarget }}
+      onClick={(e) => { if (fondPresse.current && e.target === e.currentTarget) onClose(); fondPresse.current = false }}>
       <div className={`card rise mx-auto w-full ${wide ? 'max-w-2xl' : 'max-w-md'} ${
         pied ? 'flex max-h-[calc(100dvh-1rem)] flex-col p-3 sm:max-h-[calc(100dvh-1.5rem)]'
           : compact ? 'my-1 p-4 sm:my-3' : 'my-6 p-5 sm:my-10'}`}

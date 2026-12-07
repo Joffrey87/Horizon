@@ -8,6 +8,7 @@ import { couleurProjet } from '../../lib/projectIcons'
 import { IconeProjet } from '../../components/IconeProjet'
 import type { Objective, Step, Task } from '../../lib/types'
 import { dragData, readDrag, survol, veutCopier, type MoveFn } from './partage'
+import { useAgendaVisible } from './filtres'
 
 // ---- Vues Trimestre / Année : seulement les items "notable" + objectifs ---
 
@@ -19,8 +20,9 @@ export function MultiMonth({ anchor, months, yearMode, onEdit, onStep, onMove }:
   const first = yearMode ? startOfMonth(new Date(anchor.getFullYear(), 0, 1)) : startOfMonth(anchor)
   const monthList = Array.from({ length: months }, (_, i) => addMonths(first, i))
 
-  const notableTasks = s.tasks.filter((t) => t.notable && (t.scheduled_date || t.due_date))
-  const notableSteps = s.steps.filter((st) => st.notable && (st.scheduled_date || st.due_date))
+  const vis = useAgendaVisible()
+  const notableTasks = vis.tasks.filter((t) => t.notable && (t.scheduled_date || t.due_date))
+  const notableSteps = vis.steps.filter((st) => st.notable && (st.scheduled_date || st.due_date))
   const objectives = s.objectives.filter((o) => o.target_date && o.status !== 'abandonne')
 
   const itemsInMonth = (m: Date) => {

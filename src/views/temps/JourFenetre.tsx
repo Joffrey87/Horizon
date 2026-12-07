@@ -10,6 +10,7 @@ import { EVENT_DEFAULT_COLOR, stepsForDay } from './partage'
 import { clicDansLeVide, estBalayage } from '../../lib/tacheForm'
 import { notesVisibles } from '../../lib/semaine'
 import { cleBrique, usePositionsBriques } from './positionsBriques'
+import { useAgendaVisible } from './filtres'
 
 /** Glisser une brique du programme : 8 px = un cran de 15 min. */
 const PX_CRAN = 8
@@ -46,7 +47,8 @@ export function JourFenetre({ day, onDay, onClose, onEdit, onCreate, onStep, lec
   const d = iso(day)
   const domaineDe = (t: Task) =>
     s.domains.find((x) => x.id === (t.domain_id ?? s.projects.find((p) => p.id === t.project_id)?.domain_id))
-  const toutes = [...tasksForDay(s.tasks, day)].sort(compareTasksByTitleTime)
+  const vis = useAgendaVisible()
+  const toutes = [...tasksForDay(vis.tasks, day)].sort(compareTasksByTitleTime)
   const aHeure = toutes.filter((t) => spanPart(t, d) === 'single' && extractHourMinute(t.title))
   // Un évènement sans heure peut être posé dans le programme : seule sa place d'affichage change (layout `temps-briques`,
   // le même que les briques déplacées de la vue Semaine), il reste sans heure.
@@ -57,7 +59,7 @@ export function JourFenetre({ day, onDay, onClose, onEdit, onCreate, onStep, lec
     ...aHeure.map((t) => { const h = extractHourMinute(t.title)!; return { t, debut: h.hour * 60 + h.minute, heure: true } }),
     ...toutes.filter((t) => !aHeure.includes(t) && placeDe(t) !== undefined).map((t) => ({ t, debut: placeDe(t)! * 30, heure: false })),
   ].sort((a, b) => a.debut - b.debut)
-  const steps = stepsForDay(s.steps, day)
+  const steps = stepsForDay(vis.steps, day)
   const anniv = birthdaysForDay(s.birthdays, day)
   const fete = s.settings?.catholic_feasts !== false ? feastOnDay(day) : null
   const total = toutes.length + steps.length
@@ -99,6 +101,7 @@ export function JourFenetre({ day, onDay, onClose, onEdit, onCreate, onStep, lec
   // crans de 15 min (un évènement posé sans heure ne change que de place). Un évènement « Toute la journée » glissé
   // dans le programme y prend place ; une brique sans heure ramenée sur le bandeau y retourne.
   const [drag, setDrag] = useState<{ id: string; x0: number; y0: number; debut: number; heure: boolean; dx: number; dy: number; bandeau: boolean } | null>(null)
+  const fondPresse = useRef(false)
   const aGlisse = useRef(false)
   const bandeauRef = useRef<HTMLDivElement>(null)
   const progRef = useRef<HTMLDivElement>(null)
@@ -156,7 +159,9 @@ export function JourFenetre({ day, onDay, onClose, onEdit, onCreate, onStep, lec
   const lab = 'mb-1 ml-1 text-[10px] uppercase tracking-[0.1em] text-ink-3'
 
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm md:flex md:items-center md:justify-center md:p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm md:flex md:items-center md:justify-center md:p-6"
+      onPointerDown={(e) => { fondPresse.current = e.target === e.currentTarget }}
+      onClick={(e) => { if (fondPresse.current && e.target === e.currentTarget) onClose(); fondPresse.current = false }}>
       <div onClick={(e) => e.stopPropagation()} onTouchStart={touchStart} onTouchEnd={touchEnd}
         role="dialog" aria-label={format(day, 'EEEE d MMMM yyyy', { locale: fr })}
         className="rise relative flex h-full w-full flex-col overflow-hidden bg-[rgba(15,13,10,0.86)] backdrop-blur-xl md:h-auto md:max-h-[96dvh] md:max-w-2xl md:rounded-2xl md:border md:border-white/10">

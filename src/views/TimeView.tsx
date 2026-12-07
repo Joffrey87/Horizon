@@ -20,6 +20,7 @@ import { NotesSemaine } from './temps/NotesSemaine'
 import { MoisTelephone } from './temps/MoisTelephone'
 import { NavPeriode, type VueTemps } from './temps/NavPeriode'
 import { SelecteurVue } from './temps/SelecteurVue'
+import { FiltreAgendaCtx, FiltresAgenda } from './temps/filtres'
 import { JourFenetre } from './temps/JourFenetre'
 import { useMediaQuery } from '../lib/useMediaQuery'
 import { MultiMonth } from './temps/VuesLongues'
@@ -166,6 +167,19 @@ export function TimeView() {
     </div>
   )
   const allerA = (d: Date) => { setFocus(null); setFenetre(null); setAnchor(d) }
+  // Période affichée : pour compter, sur chaque filtre éteint, les évènements cachés.
+  const periode = useMemo(() => {
+    let debut: Date, fin: Date
+    if (view === 'semaine') { debut = startOfWeek(anchor, { weekStartsOn: 1 }); fin = endOfWeek(anchor, { weekStartsOn: 1 }) }
+    else if (view === '4sem') {
+      debut = fenetre ?? (moisTel ? startOfWeek(startOfMonth(anchor), { weekStartsOn: 1 }) : debutGrille(anchor, focus))
+      const finMois = endOfMonth(anchor)
+      fin = endOfWeek(fenetre ? addDays(fenetre, 34) : addDays(debut, 27) > finMois ? addDays(debut, 27) : finMois, { weekStartsOn: 1 })
+    } else if (view === 'trimestre') { debut = startOfMonth(anchor); fin = endOfMonth(addMonths(anchor, 2)) }
+    else { debut = new Date(anchor.getFullYear(), 0, 1); fin = new Date(anchor.getFullYear(), 11, 31) }
+    return { debut: iso(debut), fin: iso(fin) }
+  }, [view, anchor, fenetre, focus, moisTel])
+  const filtres = agendaRelie ? <FiltresAgenda debut={periode.debut} fin={periode.fin} compact={telephone} /> : null
   const navigation = <NavPeriode compact vue={view} anchor={anchor} onShift={shift} onGoto={allerA} />
   const choixVue = <SelecteurVue compact value={view} onChange={changerVue} options={OPTIONS_VUE} />
 
@@ -181,6 +195,7 @@ export function TimeView() {
           title={`« ${timeQuote.text} »${timeQuote.source ? ` — ${timeQuote.source}` : ''}`}>
           « {timeQuote.text} »{timeQuote.source && <span className="not-italic"> — {timeQuote.source}</span>}
         </p>
+        {filtres}
         <NavPeriode vue={view} anchor={anchor} onShift={shift} onGoto={allerA} />
         <SelecteurVue value={view} onChange={changerVue} options={OPTIONS_VUE} />
       </header>
@@ -188,10 +203,12 @@ export function TimeView() {
       {telephone && (
         <div className="flex shrink-0 items-center justify-between gap-1">{choixAgenda}{navigation}{choixVue}</div>
       )}
+      {telephone && filtres && <div className="shrink-0">{filtres}</div>}
 
       {/* Évènements d'agenda externe en attente de tri : rien n'entre sans accord. */}
       {!lecture && agendaRelie && <div className="shrink-0"><AgendaPropositions /></div>}
 
+      <FiltreAgendaCtx.Provider value>
       <MassPickCtx.Provider value={lecture ? () => {} : (date, label) => setMassPick({ date, label })}>
           {/* Chaque vue remplit la hauteur de l'écran ; elle ne défile qu'en dernier
               recours (trop d'évènements pour tenir), jamais pour cacher quelque chose. */}
@@ -234,6 +251,7 @@ export function TimeView() {
         onClose={closeTask} />
 
       {openStep && <StepTasksModal step={openStep} onEditTask={setEditing} onClose={() => setOpenStep(null)} />}
+      </FiltreAgendaCtx.Provider>
     </div>
   )
 }

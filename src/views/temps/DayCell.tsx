@@ -11,6 +11,7 @@ import { couleurProjet } from '../../lib/projectIcons'
 import { IconeProjet } from '../../components/IconeProjet'
 import type { CelesteProposal, Step, Task } from '../../lib/types'
 import { MassPickCtx, stepsForDay, dragData, readDrag, survol, veutCopier, EVENT_DEFAULT_COLOR, remplaProposeOn, type MoveFn } from './partage'
+import { useAgendaVisible } from './filtres'
 
 // ---- Cellule d'un jour (partagée par 4 semaines) --------------------------
 
@@ -77,13 +78,14 @@ export function DayCell({ day, sansHoraire, onOpenDay, tint, ruban, rubanCouleur
   const today = isToday(day)
   const dayIso = iso(day)
   const rempla = remplaProposeOn(s.celesteProposals, dayIso)
-  const all = [...tasksForDay(s.tasks, day)].sort(compareTasksByTitleTime)
+  const vis = useAgendaVisible()
+  const all = [...tasksForDay(vis.tasks, day)].sort(compareTasksByTitleTime)
   // Évènements multi-jours (vacances…) : bandes continues épinglées en haut ; le reste dans le flux.
   // La plus longue en haut. Vue Mois : chaque bande garde sa voie toute la semaine (voiesSemaine),
   // une voie libre ce jour-là laisse un emplacement vide — pas de « brisure » d'un jour à l'autre.
   const spans = all.filter((t) => spanPart(t, dayIso) !== 'single').sort(compareBandes)
   const lundiIso = iso(addDays(day, 1 - getISODay(day)))
-  const voies = useMemo(() => (sansHoraire ? voiesSemaine(s.tasks, parseISO(lundiIso)) : null), [sansHoraire, s.tasks, lundiIso])
+  const voies = useMemo(() => (sansHoraire ? voiesSemaine(vis.tasks, parseISO(lundiIso)) : null), [sansHoraire, vis.tasks, lundiIso])
   const rangees: (Task | null)[] = voies
     ? spans.reduce<(Task | null)[]>((acc, t) => {
         const v = voies.get(t.id) ?? acc.length
@@ -93,7 +95,7 @@ export function DayCell({ day, sansHoraire, onOpenDay, tint, ruban, rubanCouleur
       }, [])
     : spans
   const list = all.filter((t) => spanPart(t, dayIso) === 'single')
-  const steps = stepsForDay(s.steps, day)
+  const steps = stepsForDay(vis.steps, day)
   const birthdays = birthdaysForDay(s.birthdays, day)
   const feast = s.settings?.catholic_feasts !== false ? feastOnDay(day) : null
   // Messe de dévotion (1er vendredi/samedi) sur les 6 prochains mois — choisie ou non.

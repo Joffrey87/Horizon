@@ -10,6 +10,7 @@ import {
 import type { Task } from '../../lib/types'
 import { couleurMois, debutMoisTelephone, margeMois, teinteMois } from './molette'
 import { EVENT_DEFAULT_COLOR, MassPickCtx, remplaProposeOn, stepsForDay } from './partage'
+import { useAgendaVisible } from './filtres'
 
 /** Vue Mois pour téléphone : 4 semaines à l'écran (par défaut la semaine d'avant, la
  *  semaine en cours et les 2 suivantes), façon agenda de poche. Chaque semaine est une
@@ -116,6 +117,7 @@ const Semaine = memo(function Semaine({ debut, hauteur, maxLignes, moisMs, nomMo
 }) {
   const s = useHorizon()
   const openMassPicker = useContext(MassPickCtx)
+  const vis = useAgendaVisible()
   const jours = Array.from({ length: 7 }, (_, j) => addDays(parseISO(debut), j))
   const mois = new Date(moisMs)
 
@@ -126,7 +128,7 @@ const Semaine = memo(function Semaine({ debut, hauteur, maxLignes, moisMs, nomMo
   /** Les lignes d'un jour, dans l'ordre : bandes multi-jours, fêtes/messes, étapes, reste. */
   const lignesDuJour = (jour: Date): Ligne[] => {
     const d = iso(jour)
-    const toutes = [...tasksForDay(s.tasks, jour)].sort(compareTasksByTitleTime)
+    const toutes = [...tasksForDay(vis.tasks, jour)].sort(compareTasksByTitleTime)
     const bandes = toutes.filter((t) => spanPart(t, d) !== 'single')
       .sort((a, b) => (a.scheduled_date ?? '').localeCompare(b.scheduled_date ?? '') || a.id.localeCompare(b.id))
     const simples = toutes.filter((t) => spanPart(t, d) === 'single')
@@ -145,7 +147,7 @@ const Semaine = memo(function Semaine({ debut, hauteur, maxLignes, moisMs, nomMo
     for (const b of birthdaysForDay(s.birthdays, jour)) {
       out.push({ cle: `b${b.id}`, texte: `🎂 ${b.name}`, couleur: '#ec7f97' })
     }
-    for (const st of stepsForDay(s.steps, jour)) {
+    for (const st of stepsForDay(vis.steps, jour)) {
       out.push({ cle: st.id, texte: st.title, couleur: '#a78bfa' })
     }
     for (const t of simples) {
