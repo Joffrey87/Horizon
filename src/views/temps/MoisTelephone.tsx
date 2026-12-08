@@ -178,7 +178,7 @@ const Semaine = memo(function Semaine({ debut, hauteur, maxLignes, moisMs, nomMo
               // Tâche : encadrée en pointillé, rayée une fois faite (pas de case à cocher ici).
               <span key={l.cle} style={{ background: `${l.couleur}${l.bande ? 'cc' : '55'}`, height: l.fine ? LIGNE / 2 : LIGNE,
                 ...(l.tache ? { outline: `1px dashed ${l.couleur}`, outlineOffset: -1 } : {}) }}
-                className={`flex shrink-0 items-center gap-0.5 overflow-hidden whitespace-nowrap px-0.5 text-[8px] leading-[14px] text-white ${
+                className={`flex shrink-0 items-center gap-0.5 overflow-hidden whitespace-nowrap px-0.5 text-[7px] leading-[14px] text-white ${
                   l.bande ? '' : 'mt-px rounded-[2px]'} ${l.fait ? 'line-through opacity-60' : ''}`}>
                 {l.icone === 'messe' && <Church size={9} className="shrink-0" />}
                 {l.heure && <HeureExposant titre={l.heure} />}

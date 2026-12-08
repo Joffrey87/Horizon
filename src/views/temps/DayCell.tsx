@@ -220,7 +220,7 @@ export function DayCell({ day, sansHoraire, onOpenDay, tint, ruban, rubanCouleur
                   <button {...drag} onClick={edit} title={t.title} className={`absolute block ${fine ? 'inset-y-[5px]' : 'inset-y-0'}`}
                     style={{ left: 0, right: openRight ? -9 : 0, background: `${fill}c2`, clipPath: adoucir, ...rad }} />
                   {debutLigne && (
-                    <span className={`pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center overflow-hidden whitespace-nowrap px-1.5 text-[9px] font-medium leading-none text-ink ${vacation ? 'line-through' : ''}`}
+                    <span className={`pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center overflow-hidden whitespace-nowrap px-1.5 text-[8px] font-medium leading-none text-ink ${vacation ? 'line-through' : ''}`}
                       style={{ width: `calc(${n * 100}% + ${(n - 1) * 9}px)` }}>
                       <span className="overflow-hidden text-clip">{sansHeure(t.title)}</span>
                     </span>
@@ -253,7 +253,7 @@ export function DayCell({ day, sansHoraire, onOpenDay, tint, ruban, rubanCouleur
                   <button {...drag} onClick={edit} title={t.title}
                     className="absolute inset-0 flex items-center overflow-hidden text-left"
                     style={{ background: capBg, ...rad, clipPath, paddingLeft: taperL ? 20 : 6, paddingRight: taperR ? 20 : 6 }}>
-                    <span className={`truncate text-[10px] font-medium leading-none text-ink ${vacation ? 'line-through' : ''}`}>
+                    <span className={`truncate ${sansHoraire ? 'text-[9px]' : 'text-[10px]'} font-medium leading-none text-ink ${vacation ? 'line-through' : ''}`}>
                       {t.title}
                     </span>
                   </button>
@@ -277,7 +277,7 @@ export function DayCell({ day, sansHoraire, onOpenDay, tint, ruban, rubanCouleur
           <button key={st.id} draggable onDragStart={dragData('step', st.id)}
             onClick={(e) => { e.stopPropagation(); onStep(st) }}
             title={`Étape : ${st.title}`}
-            className={`flex w-full items-center gap-1 truncate rounded bg-info/15 px-1 ${remplir ? 'py-px' : 'py-0.5'} text-left text-[10px] text-[#6fcf97] transition-colors hover:bg-info/25`}>
+            className={`flex w-full items-center gap-1 truncate rounded bg-info/15 px-1 ${remplir ? 'py-px' : 'py-0.5'} text-left ${sansHoraire ? 'text-[9px]' : 'text-[10px]'} text-[#6fcf97] transition-colors hover:bg-info/25`}>
             <Layers size={10} className="shrink-0" />
             <span className="truncate font-medium">{st.title}</span>
           </button>
@@ -316,7 +316,7 @@ export function DayCell({ day, sansHoraire, onOpenDay, tint, ruban, rubanCouleur
                 </button>
               )}
               <button onClick={() => onEdit(t)} className={`text-left ${fit ? '' : 'min-w-0 flex-1'}`} title={t.is_recurring ? recurrenceLabel(t.recurrence_rule) : t.title}>
-                <span className={`${sansHoraire ? 'text-[9px]' : 'text-[11px]'} ${remplir ? 'leading-[15px]' : 'leading-tight'} ${fit ? 'whitespace-nowrap' : sansHoraire ? 'block overflow-hidden whitespace-nowrap text-clip' : 'block truncate'} ${struck ? 'text-ink-3 line-through' : 'text-ink'}`}>
+                <span className={`${sansHoraire ? 'text-[8px]' : 'text-[11px]'} ${remplir ? 'leading-[15px]' : 'leading-tight'} ${fit ? 'whitespace-nowrap' : sansHoraire ? 'block overflow-hidden whitespace-nowrap text-clip' : 'block truncate'} ${struck ? 'text-ink-3 line-through' : 'text-ink'}`}>
                   {checkMass && <Church size={9} className="mr-0.5 inline text-[#a78bfa]" />}
                   {project && <IconeProjet project={project} size={11} className="mr-1 align-[-1px]" />}
                   {t.notable && <Star size={9} className="mr-0.5 inline text-sun" />}{sansHoraire && <HeureExposant titre={t.title} />}{sansHoraire ? sansHeure(t.title) : t.title}

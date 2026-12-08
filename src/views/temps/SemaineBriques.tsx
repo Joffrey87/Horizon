@@ -119,7 +119,7 @@ function BandeauxSemaine({ jours, tel, onEdit }: { jours: Date[]; tel: boolean; 
         return (
           <button key={t.id} draggable={!t.is_recurring} onDragStart={dragData('task', t.id)}
             onClick={(e) => { e.stopPropagation(); onEdit(t) }} title={`${t.title} · ${plage}`}
-            className={`pointer-events-auto flex min-w-0 items-center overflow-hidden whitespace-nowrap text-left font-semibold text-ink ${fine ? (tel ? 'h-[10px] px-1.5 text-[8px] leading-none' : 'h-3 px-2 text-[9px] leading-none') : tel ? 'h-[20px] px-1.5 text-[10.5px]' : 'h-6 px-2 text-[12px]'} ${fait ? 'opacity-55 line-through' : ''}`}
+            className={`pointer-events-auto flex min-w-0 items-center overflow-hidden whitespace-nowrap text-left font-semibold text-ink ${fine ? (tel ? 'h-[9px] px-1.5 text-[7.5px] leading-none' : 'h-3 px-2 text-[8px] leading-none') : tel ? 'h-[16px] px-1.5 text-[8px]' : 'h-5 px-2 text-[9px]'} ${fait ? 'opacity-55 line-through' : ''}`}
             style={{
               gridColumn: `${a + 1} / ${b + 2}`, background: `${c}c2`,
               borderTopLeftRadius: avant ? 0 : r, borderBottomLeftRadius: avant ? 0 : r,
@@ -200,7 +200,7 @@ function ColonneJour({ day, mode, niveau, colonne, onEdit, onCreate, onStep, onM
     ? 'rounded-full bg-gradient-to-br from-[#f59e0b] to-[#ea580c] font-bold text-[#140e05]'
     : 'text-ink'
   const coupe = tel ? 'overflow-hidden whitespace-nowrap text-clip' : 'truncate'
-  const marqueur = `flex w-full items-center gap-1 ${coupe} rounded-lg border px-1.5 py-1 text-left text-[10px] font-medium`
+  const marqueur = `flex w-full items-center gap-1 ${coupe} rounded-md border px-1 py-0.5 text-left ${tel ? 'text-[8px]' : 'text-[9px]'} font-medium`
 
   return (
     <section
@@ -319,10 +319,10 @@ function LigneDimanche({ day, onOpenDay }: { day: Date; onOpenDay: (d: Date) => 
     <div className="flex min-w-0 flex-1 items-center gap-1">
       {puces.map((p) => (
         <span key={p.key} title={`${p.heure ? `${p.heure} ` : ''}${p.titre}`}
-          className="flex min-w-0 items-center gap-1 rounded-lg px-1.5 py-1 text-[10.5px] font-bold leading-tight text-ink"
+          className="flex min-w-0 items-center gap-1 rounded-md px-1 py-0.5 text-[8px] font-bold leading-tight text-ink"
           style={{ flex: '0 1 auto', background: `linear-gradient(160deg, color-mix(in srgb, ${p.couleur} 38%, ${FOND}), color-mix(in srgb, ${p.couleur} 14%, ${FOND}))`,
             border: `1px solid color-mix(in srgb, ${p.couleur} 55%, transparent)` }}>
-          {p.heure && <span className="shrink-0 text-[8.5px] opacity-80"><HeureTel min={p.min ?? 0} /></span>}
+          {p.heure && <span className="shrink-0 text-[7px] opacity-80"><HeureTel min={p.min ?? 0} /></span>}
           <span className="overflow-hidden whitespace-nowrap text-clip">{p.titre}</span>
         </span>
       ))}
@@ -360,16 +360,16 @@ function Brique({ t, jour, mode, niveau, onEdit, pos }: { t: Task; jour: string;
   const c = couleurProjet(projet, s.domains) ?? domaine?.color ?? EVENT_DEFAULT_COLOR
   const part = spanPart(t, jour)
   const aHeure = extractHourMinute(t.title) !== null
-  // Heure en tête ; sans heure : « Journée », ou la plage d'un évènement multi-jours.
+  // Heure en tête ; sans heure : rien (pas de « Journée »), ou la plage d'un évènement multi-jours.
   const fin = t.end_date ? format(parseISO(t.end_date), 'd MMM', { locale: fr }) : ''
   const entete = part !== 'single'
     ? (part === 'start' ? `Jusqu’au ${fin}` : part === 'end' ? 'Dernier jour' : `Jusqu’au ${fin}`)
-    : libelleHeures(t) ?? 'Journée'
+    : libelleHeures(t) ?? ''
   const duree = part === 'single' && aHeure ? libelleDuree(t.duration_min) : ''
   const hauteurNormale = hauteurBrique(part === 'single' && aHeure ? t.duration_min : null, mode)
-  // Ordinateur : un évènement sans heure (« Journée », ex. Congés M2) s'affiche compact, sur une ligne, comme les bandes de service.
+  // Ordinateur : un évènement sans heure (sur la journée, ex. Congés M2) s'affiche compact, sur une ligne, comme les bandes de service.
   const journee = !tel && part === 'single' && !aHeure
-  const hauteur = journee ? 24 : niveau === 2 ? 22 : niveau === 1 ? Math.max(26, Math.round(hauteurNormale * 0.6)) : hauteurNormale
+  const hauteur = journee ? 20 : niveau === 2 ? 22 : niveau === 1 ? Math.max(26, Math.round(hauteurNormale * 0.6)) : hauteurNormale
   const note = tel || journee ? null : notePropre(t.notes)
   // Téléphone, brique courte : heure de début et titre sur la même ligne (la plage reste dans l'infobulle) ;
   // brique longue (≥ 4 h) : plage et durée en plus, la hauteur disant déjà la durée.
@@ -389,31 +389,31 @@ function Brique({ t, jour, mode, niveau, onEdit, pos }: { t: Task; jour: string;
       }}
       onDragEnd={() => { briqueEnCours.courant = null }}
       onClick={(e) => { e.stopPropagation(); onEdit(t) }} title={`${t.title}${libelleHeures(t) ? ` · ${libelleHeures(t)}` : ''}${duree ? ` (${duree})` : ''}`}
-      className={`flex w-full flex-col items-stretch justify-start overflow-hidden text-left ${tel ? `rounded-[10px] px-1.5 ${uneLigne ? 'py-px' : compact ? 'py-[3px]' : 'py-[5px]'}` : 'rounded-lg px-1.5 py-1'} ${fait ? 'opacity-55' : ''}`}
+      className={`flex w-full flex-col items-stretch justify-start overflow-hidden text-left ${tel ? `rounded-[8px] px-1 ${uneLigne ? 'py-px' : compact ? 'py-[2px]' : 'py-[3px]'}` : 'rounded-md px-1.5 py-0.5'} ${fait ? 'opacity-55' : ''}`}
       // Bureau : hauteur fixe selon la durée. Téléphone : hauteur minimale, pour ne jamais couper un titre.
       style={{
         // La hauteur de la durée est un minimum : la brique s'agrandit pour que le titre et la note se lisent en entier.
-        minHeight: hauteur,
+        minHeight: tel && part === 'single' && !aHeure ? 18 : hauteur,
         ...(pos !== undefined ? { position: 'absolute' as const, left: 0, right: 0, top: pos * PX_DEMI_HEURE, zIndex: 1 } : {}),
         background: `linear-gradient(160deg, color-mix(in srgb, ${c} 38%, ${FOND}), color-mix(in srgb, ${c} 14%, ${FOND}))`,
         border: checkMass ? `1.5px dashed ${VIOLET}` : t.is_task === false ? `1px solid color-mix(in srgb, ${c} 55%, transparent)` : `1.5px dashed color-mix(in srgb, ${c} 80%, transparent)`,
       }}>
-      {!compact && <span className={`block shrink-0 font-bold text-ink opacity-90 ${tel ? 'text-[8.5px]' : 'text-[10px] leading-tight'}`}>{tel && part === 'single' && aHeure ? <PlageTel t={t} /> : entete}</span>}
-      <span className={`${compact ? '' : 'mt-0.5'} block shrink-0 font-bold text-ink ${uneLigne ? 'overflow-hidden whitespace-nowrap text-clip' : 'break-words'} ${tel ? 'text-[11px] leading-[1.2]' : 'text-[12px] leading-[1.15]'} ${fait ? 'line-through' : ''}`}>
-        {compact && !journee && <span className="mr-1 text-[8.5px] font-bold opacity-80">{part === 'single' && aHeure ? <PlageTel t={{ title: t.title, duration_min: null }} /> : (debut ?? entete)}</span>}
-        {projet && <IconeProjet project={projet} size={tel ? 10 : 12} className="mr-1 align-[-1px]" />}
-        {checkMass && <Church size={tel ? 9 : 11} className="mr-0.5 inline" style={{ color: VIOLET }} />}
+      {!compact && entete && <span className={`block shrink-0 font-bold text-ink opacity-90 ${tel ? 'text-[7px]' : 'text-[8px] leading-tight'}`}>{tel && part === 'single' && aHeure ? <PlageTel t={t} /> : entete}</span>}
+      <span className={`${compact ? '' : 'mt-0.5'} block shrink-0 font-bold text-ink ${uneLigne ? 'overflow-hidden whitespace-nowrap text-clip' : 'break-words'} ${tel ? 'text-[8px] leading-[1.25]' : 'text-[9px] leading-[1.2]'} ${fait ? 'line-through' : ''}`}>
+        {compact && !journee && (aHeure || part !== 'single') && <span className="mr-1 text-[7px] font-bold opacity-80">{part === 'single' && aHeure ? <PlageTel t={{ title: t.title, duration_min: null }} /> : (debut ?? entete)}</span>}
+        {projet && <IconeProjet project={projet} size={tel ? 8 : 9} className="mr-0.5 align-[-1px]" />}
+        {checkMass && <Church size={tel ? 8 : 9} className="mr-0.5 inline" style={{ color: VIOLET }} />}
         {/* Tâche : pastille pour la cocher (comme fait) ; un évènement n'en a pas. */}
         {t.is_task !== false && !t.is_recurring && (
-          <span role="button" tabIndex={0} aria-label={fait ? 'Marquer à faire' : 'Marquer fait'} className="mr-1 inline-block cursor-pointer align-[-2px]"
+          <span role="button" tabIndex={0} aria-label={fait ? 'Marquer à faire' : 'Marquer fait'} className="mr-0.5 inline-block cursor-pointer align-[-1px]"
             onClick={(e) => { e.stopPropagation(); void s.update('tasks', t.id, fait ? { status: 'a_faire', done_at: null } : { status: 'fait', done_at: new Date().toISOString() }) }}>
-            {fait ? <CheckCircle2 size={tel ? 11 : 13} className="text-[#4cc79a]" /> : <Circle size={tel ? 11 : 13} className="text-ink-2" />}
+            {fait ? <CheckCircle2 size={tel ? 8 : 9} className="text-[#4cc79a]" /> : <Circle size={tel ? 8 : 9} className="text-ink-2" />}
           </span>
         )}
         {sansHeure(t.title)}
       </span>
-      {note && <span className="mt-0.5 block text-[10.5px] leading-tight text-[#d9d0c0] opacity-80">{note}</span>}
-      {tel && !compact && duree && <span className="mt-auto pt-0.5 text-[8.5px] text-ink-2 opacity-70">{duree}</span>}
+      {note && <span className="mt-0.5 block text-[8.5px] leading-tight text-[#d9d0c0] opacity-80">{note}</span>}
+      {tel && !compact && duree && <span className="mt-auto pt-0.5 text-[7px] text-ink-2 opacity-70">{duree}</span>}
     </button>
   )
 }
