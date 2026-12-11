@@ -6,7 +6,7 @@
 // mois, bleu-gris = avant). Survol / clic = poids exact. Le record court en pointillés
 // sur la partie récente. Jamais de défilement : tout tient dans la largeur.
 // ================================================================
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import { EXERCICES } from './programme'
@@ -62,7 +62,21 @@ function Pastille(props: { x: number; y: number; r: number; point: PointProgress
 }
 
 const W = 560
-const H = 170
+const H_BASE = 170
+/** Sous md (768 px), le graphique est 2 fois plus haut : même largeur, hauteur doublée dans le viewBox. */
+const H_MOBILE = H_BASE * 2
+const REQUETE_MOBILE = '(max-width: 767.98px)'
+function useMobile() {
+  const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(REQUETE_MOBILE).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(REQUETE_MOBILE)
+    const maj = () => setMobile(mq.matches)
+    maj()
+    mq.addEventListener('change', maj)
+    return () => mq.removeEventListener('change', maj)
+  }, [])
+  return mobile
+}
 const G = 34 // marge gauche (étiquettes de charge)
 const MD = 14 // marge droite
 const HAUT = 16
@@ -95,6 +109,7 @@ function GraphiqueMois(props: {
   onActif: (a: { i: number; fixe: boolean } | null) => void
 }) {
   const { mois, record, maintenant } = props
+  const H = useMobile() ? H_MOBILE : H_BASE
   const cur = cleMois(maintenant)
   const premier = mois[0]!.mois
   const n = cur - premier + 1
