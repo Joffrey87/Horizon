@@ -68,6 +68,14 @@ describe('progression', () => {
     expect(recordProgression(h, 'rowing')?.kg).toBe(70)
   })
 
+  it('tractions lestées : 4 reps minimum, même si la fourchette visée est plus haute', () => {
+    const h = [
+      seance('a', '2026-11-01T10:00:00Z', [serie('tractions', 1, 15, 10), serie('tractions', 2, 25, 4)]),
+      seance('b', '2026-11-10T10:00:00Z', [serie('tractions', 1, 30, 3)]),
+    ]
+    expect(recordProgression(h, 'tractions')?.kg).toBe(25)
+  })
+
   it('départage à charge égale par les reps', () => {
     const h = [
       seance('a', '2026-11-01T10:00:00Z', [serie('couche', 1, 75, 6)]),

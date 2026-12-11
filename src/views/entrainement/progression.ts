@@ -82,6 +82,13 @@ export function pointsProgression(historique: SeanceFaite[], id: ExerciceId): Po
 /** Parts minimales pour qu'une série compte comme record (4 reps sur 6, soit 8 sur 12). */
 export const PARTS_RECORD = 4
 
+/**
+ * Reps minimales pour qu'une série compte : 4 sur 6 (8 sur 12, proportionnel) ;
+ * tractions lestées : 4 reps tout court, quelle que soit la fourchette visée.
+ */
+export const repsMiniRecord = (id: ExerciceId) =>
+  id === 'tractions' ? 4 : Math.ceil((PARTS_RECORD / PARTS) * repsObjectif(id) - 1e-9)
+
 /** Meilleure des séries : charge la plus haute, puis reps, puis la plus récente. */
 const meilleure = (liste: PointProgression[]) =>
   liste.reduce((x, y) => (y.kg > x.kg || (y.kg === x.kg && y.reps >= x.reps) ? y : x))
@@ -92,7 +99,8 @@ const meilleure = (liste: PointProgression[]) =>
  * puis la séance la plus récente.
  */
 export function recordProgression(historique: SeanceFaite[], id: ExerciceId): RecordProgression | undefined {
-  const bons = pointsProgression(historique, id).filter((p) => p.kg > 0 && p.parts >= PARTS_RECORD)
+  const mini = repsMiniRecord(id)
+  const bons = pointsProgression(historique, id).filter((p) => p.kg > 0 && p.reps >= mini)
   if (bons.length === 0) return undefined
   const m = meilleure(bons)
   return { exerciceId: id, nom: EXERCICES[id].nom, kg: m.kg, reps: m.reps, date: m.date, seanceId: m.seanceId }
@@ -124,7 +132,7 @@ export function moisProgression(historique: SeanceFaite[], id: ExerciceId, maint
   return [...parMois.entries()]
     .sort((a, b) => a[0] - b[0])
     .map(([mois, liste]) => {
-      const bons = liste.filter((p) => p.parts >= PARTS_RECORD)
+      const bons = liste.filter((p) => p.reps >= repsMiniRecord(id))
       const haut = meilleure(bons.length ? bons : liste)
       const max = meilleure(liste)
       return { mois, haut, plus: bons.length && max.kg > haut.kg ? max : undefined }
