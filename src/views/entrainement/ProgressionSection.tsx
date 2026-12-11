@@ -18,6 +18,8 @@ import type { SeanceFaite } from './stockage'
 
 const nombre = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
 const court = (iso: string) => format(parseISO(iso), 'd/M/yy', { locale: fr })
+/** « janv-25 » : mois sur 4 lettres au plus, année sur 2 chiffres. */
+const nomCourt = (d: Date) => format(d, 'MMM-yy', { locale: fr }).replace('.', '')
 const pt = (cx: number, cy: number, r: number, a: number) => `${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`
 const arc = (cx: number, cy: number, r: number, a: number, b: number) =>
   `M${pt(cx, cy, r, a)}A${r} ${r} 0 ${b - a > Math.PI ? 1 : 0} 1 ${pt(cx, cy, r, b)}`
@@ -68,7 +70,7 @@ const BAS = 24
 const GRIS = '#8a93a1'
 /** Le trait du record ne couvre que cette fin de période (en mois). */
 const MOIS_TRAIT_RECORD = 6
-/** Un nom de mois sur 4, en comptant depuis le mois en cours. */
+/** Un nom de mois sur 4. */
 const PAS_ETIQUETTE = 4
 
 /** Graduations « rondes » (au plus ~5) couvrant les valeurs. */
@@ -106,8 +108,9 @@ function GraphiqueMois(props: {
   const i0 = Math.max(premier, cur - MOIS_TRAIT_RECORD + 1)
   const sel = props.actif ? mois[props.actif.i] : undefined
 
-  const etiquettes: number[] = []
-  for (let m = cur; m >= premier; m -= PAS_ETIQUETTE) etiquettes.push(m)
+  // Un mois sur 4 (janv, mai, sept) pour que chaque janvier porte son année, plus le mois en cours.
+  const etiquettes = Array.from({ length: n }, (_, k) => premier + k).filter((m) => m % 12 % PAS_ETIQUETTE === 0)
+  if (!etiquettes.some((m) => Math.abs(m - cur) < 2)) etiquettes.push(cur)
 
   return (
     <div className="relative">
@@ -118,20 +121,16 @@ function GraphiqueMois(props: {
             <text x={G - 6} y={Y(k) + 4} textAnchor="end" fontSize="11" className="fill-ink-3">{nombre(k)}</text>
           </g>
         ))}
-        {etiquettes.map((m) => {
-          const d = new Date(Math.floor(m / 12), m % 12, 1)
-          const nom = format(d, 'MMM', { locale: fr }).replace('.', '')
-          return (
-            <text key={m} x={X(m)} y={H - 6} textAnchor="middle" fontSize="11" className="fill-ink-3">
-              {nom}{d.getMonth() === 0 ? ` ${format(d, 'yy')}` : ''}
-            </text>
-          )
-        })}
+        {etiquettes.map((m) => (
+          <text key={m} x={X(m)} y={H - 6} textAnchor="middle" fontSize="11" className="fill-ink-3">
+            {nomCourt(new Date(Math.floor(m / 12), m % 12, 1))}
+          </text>
+        ))}
         {record && (
           <g>
             <line x1={X(i0) - step / 2} x2={W - MD} y1={Y(record.kg)} y2={Y(record.kg)} stroke="#f2a600" strokeWidth="1.6" strokeDasharray="6 4" opacity=".9" />
             <text x={X(i0) - step / 2} y={Y(record.kg) - 6} fontSize="11" fill="#f2c36b" stroke="var(--color-panel, #1b1e24)" strokeWidth="3" paintOrder="stroke">
-              {nombre(record.kg)} kg · {format(parseISO(record.date), 'MMM-yy', { locale: fr }).replace('.', '')}
+              {nombre(record.kg)} kg · {nomCourt(parseISO(record.date))}
             </text>
           </g>
         )}
