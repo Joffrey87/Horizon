@@ -99,7 +99,7 @@ function GraphiqueMois(props: {
   const step = n > 1 ? (W - G - MD - 20) / (n - 1) : 0
   const X = (m: number) => (n > 1 ? G + 10 + (m - premier) * step : (G + W - MD) / 2)
   const R = Math.max(4, Math.min(10, step * 0.42))
-  const chiffre = R >= 8
+  const chiffre = R >= 7
   const valeurs = [...mois.flatMap((m) => [m.haut.kg, ...(m.plus ? [m.plus.kg] : [])]), ...(record ? [record.kg] : [])]
   const { bas, haut, ticks } = graduations(valeurs)
   const Y = (kg: number) => HAUT + (1 - (kg - bas) / (haut - bas || 1)) * (H - HAUT - BAS)
@@ -131,7 +131,7 @@ function GraphiqueMois(props: {
           <g>
             <line x1={X(i0) - step / 2} x2={W - MD} y1={Y(record.kg)} y2={Y(record.kg)} stroke="#f2a600" strokeWidth="1.6" strokeDasharray="6 4" opacity=".9" />
             <text x={X(i0) - step / 2} y={Y(record.kg) - 6} fontSize="11" fill="#f2c36b" stroke="var(--color-panel, #1b1e24)" strokeWidth="3" paintOrder="stroke">
-              {nombre(record.kg)} kg · {format(parseISO(record.date), 'MMMM-yy', { locale: fr })}
+              {nombre(record.kg)} kg · {format(parseISO(record.date), 'MMM-yy', { locale: fr }).replace('.', '')}
             </text>
           </g>
         )}
@@ -164,7 +164,7 @@ function GraphiqueMois(props: {
         <div
           className="pointer-events-none absolute z-10 w-44 rounded-lg border border-line-2 bg-bg px-2.5 py-1.5 text-xs shadow-lg"
           style={{
-            left: `${Math.min(Math.max((X(sel.mois) / W) * 100, 22), 78)}%`,
+            left: `${Math.min(Math.max((X(sel.mois) / W) * 100, 16), 84)}%`,
             top: `${(Y(sel.haut.kg) / H) * 100}%`,
             transform: 'translate(-50%, calc(-100% - 14px))',
           }}
