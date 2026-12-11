@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Plus, Trash2, RotateCcw, Repeat, ListPlus, GripVertical, Users, Euro, Check, StickyNote, ExternalLink } from 'lucide-react'
 import { useHorizon, vueCourante } from '../lib/store'
 import type { ShoppingItem, ShoppingList, ShoppingSection } from '../lib/types'
@@ -113,7 +114,7 @@ export function ListesView() {
     [s.shoppingItems, selectedId])
 
   return (
-    <div className="rise space-y-2 pb-24">
+    <div className="rise space-y-2 pb-6 max-md:pb-[4.5rem]">
       {lists.length === 0 ? (
         <Card>
           <EmptyState hint="Crée une liste simple (ex. « Travaux ») ou une liste récurrente à 4 rayons.">
@@ -262,6 +263,15 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
     onTab(nom)
   }
 
+  // Clic sur un endroit vide de la liste : on passe à la saisie d'un nouvel article.
+  const champAjout = useRef<HTMLInputElement>(null)
+  const clicVide = (e: React.MouseEvent<HTMLDivElement>) => {
+    const cible = e.target as HTMLElement
+    // `contains` écarte les fenêtres et la barre d'ajout (portails : leurs clics remontent aussi ici).
+    if (!e.currentTarget.contains(cible) || cible.closest('button, a, input, textarea, label, li')) return
+    champAjout.current?.focus({ preventScroll: true })
+  }
+
   const articles = (liste: ShoppingItem[]) => liste.length === 0 ? (
     <p className="py-3 text-sm text-ink-3">Aucun article ici. Ajoute-en un ci-dessous.</p>
   ) : (
@@ -327,7 +337,9 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
   )
 
   return (
-    <div onWheel={surMolette} className={avecSous ? 'min-h-[70vh]' : undefined} onTouchStart={glisser.onTouchStart} onTouchEnd={glisser.onTouchEnd}>
+    <div onWheel={surMolette} onClick={clicVide} onTouchStart={glisser.onTouchStart} onTouchEnd={glisser.onTouchEnd}
+      // La carte descend jusqu'à la barre d'ajout (le vide reste cliquable) sans jamais faire défiler la page.
+      className="min-h-[calc(100dvh-16rem-env(safe-area-inset-bottom))] md:min-h-[calc(100dvh-9rem)] [&>*]:min-h-[inherit]">
     <Card className="!p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
@@ -415,7 +427,7 @@ function ListPanel({ list, items, tab, onTab, proprio, partenaire }: {
         </div>
       )}
       {edition && <EditItem item={edition} budget={budget} onClose={() => setEdition(null)} />}
-      <AddItem list={list} section={avecSous && courant !== '' ? courant : null} count={items.length} />
+      <AddItem champ={champAjout} list={list} section={avecSous && courant !== '' ? courant : null} count={items.length} />
     </Card>
     </div>
   )
@@ -511,7 +523,7 @@ function EditItem({ item, budget, onClose }: { item: ShoppingItem; budget: boole
   )
 }
 
-function AddItem({ list, section, count }: { list: ShoppingList; section: string | null; count: number }) {
+function AddItem({ champ, list, section, count }: { champ: React.RefObject<HTMLInputElement | null>; list: ShoppingList; section: string | null; count: number }) {
   const s = useHorizon()
   const [label, setLabel] = useState('')
 
@@ -524,16 +536,18 @@ function AddItem({ list, section, count }: { list: ShoppingList; section: string
   }
 
   // Barre d'ajout flottante : champ et bouton de validation toujours visibles en bas (au-dessus de la barre de raccourcis du téléphone).
-  return (
+  // Portail : dans la carte (fond flouté), `fixed` se calait sur la carte et la barre partait en bas de la liste.
+  return createPortal(
     <form onSubmit={add}
       className="fixed inset-x-3 bottom-6 z-30 flex gap-2 rounded-2xl border border-line-2 bg-panel/95 p-2 shadow-lg shadow-black/40 backdrop-blur max-md:bottom-[calc(76px+env(safe-area-inset-bottom))] lg:left-56 lg:right-24">
-      <input value={label} onChange={(e) => setLabel(e.target.value)}
+      <input ref={champ} value={label} onChange={(e) => setLabel(e.target.value)}
         placeholder={section ? `Ajouter dans « ${libelleSection(section)} »…` : 'Ajouter un article…'}
         className="field flex-1" />
       <button type="submit" disabled={!label.trim()} aria-label="Ajouter" className="btn-sun px-3.5 py-2 text-sm disabled:opacity-50">
         <Plus size={16} />
       </button>
-    </form>
+    </form>,
+    document.body,
   )
 }
 
