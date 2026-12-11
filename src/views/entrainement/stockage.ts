@@ -10,6 +10,9 @@ import { appliquerActions, enfiler, lireFile, nouvelleAction, reseauAbsent } fro
 import { ecrireSeances, lireSeances } from '../../lib/horsLigne/copie'
 import type { SeanceId } from './programme'
 
+/** 'carnet' = séance reprise du carnet papier : compte dans « Progression », jamais dans l'Historique. */
+export type TypeSeance = SeanceId | 'carnet'
+
 export interface SerieFaite {
   exerciceId: string
   exerciceNom: string
@@ -23,7 +26,7 @@ export interface SerieFaite {
 
 export interface SeanceFaite {
   id: string
-  seance: SeanceId
+  seance: TypeSeance
   debut: string
   fin: string
   dureeSec: number
@@ -39,7 +42,7 @@ export interface StockageEntrainement {
 
 interface Ligne {
   id: string
-  session_type: SeanceId
+  session_type: TypeSeance
   started_at: string
   ended_at: string
   duration_sec: number
@@ -111,8 +114,8 @@ export const stockageSupabase: StockageEntrainement = {
 }
 
 /** Stockage volatil (mode démo) : rien ne survit au rechargement. */
-export function stockageMemoire(): StockageEntrainement {
-  let seances: SeanceFaite[] = []
+export function stockageMemoire(initial: SeanceFaite[] = []): StockageEntrainement {
+  let seances: SeanceFaite[] = [...initial]
   return {
     async lister() { return [...seances].sort((a, b) => b.debut.localeCompare(a.debut)) },
     async enregistrer(s) { seances = [s, ...seances.filter((x) => x.id !== s.id)] },

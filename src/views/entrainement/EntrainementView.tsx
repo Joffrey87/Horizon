@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { ChevronDown, ChevronRight, Dumbbell, Pause, Play, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, Dumbbell, History, Pause, Play, Plus, Trash2, TrendingUp } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useHorizon } from '../../lib/store'
 import { Badge } from '../../components/ui'
 import {
@@ -17,6 +18,7 @@ import {
   dernierePerf, ecrireEnCours, lireEnCours, records, stockageEntrainement, tonnage, unRm,
   type SaisieSerie, type SeanceEnCours, type SeanceFaite, type SerieFaite,
 } from './stockage'
+import { ProgressionSection } from './ProgressionSection'
 import { amorcerSon, chrono, useCompteARebours, type CompteARebours } from './useCompteARebours'
 
 type Ecran = 'accueil' | 'seance' | 'bilan'
@@ -334,9 +336,7 @@ function Accueil(props: {
   onSupprimer: (id: string) => void
 }) {
   const { historique, enCours } = props
-  const [ouverte, setOuverte] = useState<string | null>(null)
-  const conseillee: SeanceId = historique[0]?.seance === 'A' ? 'B' : 'A'
-  const meilleurs = useMemo(() => records(historique), [historique])
+  const conseillee: SeanceId = historique.find((h) => h.seance !== 'carnet')?.seance === 'A' ? 'B' : 'A'
 
   return (
     <div className="rise mx-auto max-w-xl space-y-6 pt-4 max-md:pb-24">
@@ -383,25 +383,69 @@ function Accueil(props: {
         </div>
       )}
 
-      {meilleurs.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="block-title">Records</h2>
-          <ul className="card divide-y divide-line text-sm">
-            {meilleurs.map((r) => (
-              <li key={r.exerciceId} className="flex justify-between gap-3 px-3 py-2">
-                <span>{r.exerciceNom}</span>
-                <span className="tabular-nums text-ink-2">{nombre(r.kg)} kg × {r.reps} · 1RM ≈ {Math.round(r.unRm)} kg</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <div className="grid grid-cols-2 gap-3">
+        <Link to="/entrainement/progression" className="btn-ghost flex items-center justify-center gap-2 py-3"><TrendingUp size={16} /> Progression</Link>
+        <Link to="/entrainement/historique" className="btn-ghost flex items-center justify-center gap-2 py-3"><History size={16} /> Historique</Link>
+      </div>
+    </div>
+  )
+}
 
-      <section className="space-y-2">
-        <h2 className="block-title">Historique</h2>
-        {historique.length === 0 && <p className="text-sm text-ink-3">Aucune séance enregistrée pour l’instant.</p>}
+// ---------- Pages Progression et Historique (adresses propres, bouton retour) ----------
+
+function useHistorique() {
+  const [historique, setHistorique] = useState<SeanceFaite[] | null>(null)
+  const charger = useCallback(async () => {
+    try {
+      setHistorique(await stockageEntrainement().lister())
+    } catch (e) {
+      signaler(`Historique d’entraînement indisponible : ${texteErreur(e)}`)
+      setHistorique([])
+    }
+  }, [])
+  useEffect(() => { void charger() }, [charger])
+  return { historique, charger }
+}
+
+function EnTetePage({ titre, icone }: { titre: string; icone: React.ReactNode }) {
+  return (
+    <header className="space-y-2">
+      <Link to="/entrainement" className="inline-flex items-center gap-1 text-sm text-ink-3 hover:text-ink"><ArrowLeft size={15} /> Entraînement</Link>
+      <h1 className="flex items-center gap-2 text-xl font-semibold">{icone} {titre}</h1>
+    </header>
+  )
+}
+
+export function ProgressionPage() {
+  const { historique } = useHistorique()
+  return (
+    <div className="rise mx-auto max-w-3xl space-y-4 pt-4 max-md:pb-24">
+      <EnTetePage titre="Progression" icone={<TrendingUp size={20} className="text-sun" />} />
+      {historique && <ProgressionSection historique={historique} />}
+    </div>
+  )
+}
+
+export function HistoriquePage() {
+  const { historique, charger } = useHistorique()
+  const [ouverte, setOuverte] = useState<string | null>(null)
+  // Les séances reprises du carnet n'ont que Progression comme vue.
+  const seancesApp = (historique ?? []).flatMap((h) => (h.seance === 'carnet' ? [] : [{ ...h, seance: h.seance }]))
+  const supprimer = async (id: string) => {
+    try {
+      await stockageEntrainement().supprimer(id)
+      await charger()
+    } catch (e) {
+      signaler(`Suppression impossible : ${texteErreur(e)}`)
+    }
+  }
+  return (
+    <div className="rise mx-auto max-w-xl space-y-4 pt-4 max-md:pb-24">
+      <EnTetePage titre="Historique" icone={<History size={20} className="text-sun" />} />
+    <section className="space-y-2">
+        {seancesApp.length === 0 && historique && <p className="text-sm text-ink-3">Aucune séance enregistrée pour l’instant.</p>}
         <ul className="space-y-2">
-          {historique.map((h) => (
+          {seancesApp.map((h) => (
             <li key={h.id} className="card">
               <button className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left"
                 onClick={() => setOuverte(ouverte === h.id ? null : h.id)}>
@@ -416,7 +460,7 @@ function Accueil(props: {
                 <div className="space-y-2 border-t border-line px-3 py-3 text-sm">
                   <ListeSeries series={h.series} />
                   {h.notes && <p className="italic text-ink-2">{h.notes}</p>}
-                  <button className="flex items-center gap-1 text-xs text-bad" onClick={() => props.onSupprimer(h.id)}>
+                  <button className="flex items-center gap-1 text-xs text-bad" onClick={() => void supprimer(h.id)}>
                     <Trash2 size={12} /> Supprimer
                   </button>
                 </div>
@@ -424,7 +468,7 @@ function Accueil(props: {
             </li>
           ))}
         </ul>
-      </section>
+    </section>
     </div>
   )
 }

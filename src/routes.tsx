@@ -48,6 +48,8 @@ const FicheSejour = lazy(() => fin().then((m) => ({ default: m.FicheSejour })))
 const ReglagesFinancesView = lazy(() => fin().then((m) => ({ default: m.ReglagesView })))
 
 // Entraînement : chargé à la première ouverture de l'onglet.
+const ProgressionPage = lazy(() => import('./views/entrainement/EntrainementView').then((m) => ({ default: m.ProgressionPage })))
+const HistoriquePage = lazy(() => import('./views/entrainement/EntrainementView').then((m) => ({ default: m.HistoriquePage })))
 const EntrainementView = lazy(() => import('./views/entrainement/EntrainementView').then((m) => ({ default: m.EntrainementView })))
 
 const Chargement = () => <p className="pt-8 text-center text-sm text-ink-3">Chargement…</p>
@@ -81,6 +83,8 @@ export function AppRoutes() {
         <Route path="reglages" element={<ReglagesFinancesView />} />
       </Route>
       <Route path="/entrainement" element={<Suspense fallback={<Chargement />}><EntrainementView /></Suspense>} />
+      <Route path="/entrainement/progression" element={<Suspense fallback={<Chargement />}><ProgressionPage /></Suspense>} />
+      <Route path="/entrainement/historique" element={<Suspense fallback={<Chargement />}><HistoriquePage /></Suspense>} />
       <Route path="/activites" element={<ActivitesLayout />}>
         <Route index element={<Navigate to="actualites" replace />} />
         <Route path="actualites" element={<ActualitesView />} />

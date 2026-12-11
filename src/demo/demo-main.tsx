@@ -14,12 +14,15 @@ import { useHorizon } from '../lib/store'
 import { Shell } from '../components/Shell'
 import { AppRoutes } from '../routes'
 import { stockageMemoire, utiliserStockageEntrainement } from '../views/entrainement/stockage'
+import { seancesFictives } from './seancesFictives'
 import '../index.css'
 
 const uid = 'demo-user'
 
 // Entraînement : historique en mémoire, perdu au rechargement comme le reste de la démo.
-utiliserStockageEntrainement(stockageMemoire())
+// `?seances=60` remplit l'historique de séances fictives (juger « Progression ») ; sinon vierge.
+const nbSeances = Number(new URLSearchParams(location.search).get('seances')) || 0
+utiliserStockageEntrainement(stockageMemoire(nbSeances > 0 ? seancesFictives(Math.min(nbSeances, 400)) : []))
 
 // Démo vierge : aucune donnée fictive. Session simulée pour ne pas passer par
 // l'écran de connexion ; toutes les collections sont vides au départ.
