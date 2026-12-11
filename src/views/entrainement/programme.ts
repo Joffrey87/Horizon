@@ -115,7 +115,7 @@ export const EXERCICES = {
     consigne: 'Descente lente, genou dans l’axe du pied, pas modéré.',
     series: [
       { label: 'Poids du corps × 8', echauffement: true, kg: 0, reps: 8 },
-      { label: '2 × 10 kg × 6', echauffement: true, kg: 20, reps: 6 },
+      { label: '10 kg (par haltère) × 6', echauffement: true, kg: 10, reps: 6 },
       ...trois({ label: '10-12 par côté', min: 10, max: 12 }),
     ],
   },

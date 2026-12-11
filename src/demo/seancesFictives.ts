@@ -28,7 +28,7 @@ export function seancesFictives(n: number, aujourdhui = new Date()): SeanceFaite
           serie('militaire', 'Développé militaire', arrondi(35 + i * 0.5 + bruit), 3 + ((i * 7) % 4)),
           serie('rowing', 'Rowing barre', arrondi(55 + i * 0.7 + bruit * 1.2), reps(8, 2)),
           serie('incline', 'Développé incliné', arrondi(45 + i * 0.6 + bruit), reps(8, 0)),
-          serie('fentes', 'Fentes haltères (par côté)', arrondi(20 + i * 0.4 + bruit), reps(9, 1)),
+          serie('fentes', 'Fentes haltères (par côté)', arrondi(14 + i * 0.2 + bruit), reps(9, 1)),
         ]
     const fin = new Date(debut.getTime() + 4500_000)
     return { id: `demo-${i}`, seance: i % 2 === 0 ? 'A' : 'B', debut: debut.toISOString(), fin: fin.toISOString(), dureeSec: 4500, notes: '', series }

@@ -43,11 +43,6 @@ describe('progression', () => {
     expect(pointsProgression(h, 'couche')).toEqual([])
   })
 
-  it('montre une seule haltère pour les fentes', () => {
-    const h = [seance('a', '2026-11-01T10:00:00Z', [serie('fentes', 1, 32, 10)])]
-    expect(pointsProgression(h, 'fentes')[0]?.kg).toBe(16)
-  })
-
   it('prend la charge la plus haute avec au moins 4 reps sur 6 (séries 1 et 2)', () => {
     const h = [
       seance('a', '2026-11-01T10:00:00Z', [serie('couche', 1, 70, 5), serie('couche', 2, 90, 6), serie('couche', 3, 95, 6)]),

@@ -51,9 +51,6 @@ export function repsObjectif(id: ExerciceId): number {
   return ex.series.find((s) => !s.echauffement)?.max ?? PARTS
 }
 
-/** Les fentes se font avec deux haltères : on montre la charge d'une seule. */
-const chargeAffichee = (id: ExerciceId, kg: number) => (id === 'fentes' ? Math.round((kg / 2) * 10) / 10 : kg)
-
 /** Parts remplies : reps / objectif × 6, plafonné à 6. */
 export const partsRemplies = (reps: number, objectif: number) =>
   Math.max(0, Math.min(PARTS, (reps / objectif) * PARTS))
@@ -73,7 +70,7 @@ export function pointsProgression(historique: SeanceFaite[], id: ExerciceId): Po
       if (x.exerciceId !== id || x.numero > SERIES_COMPTEES || x.cote != null) continue
       const reps = Math.floor((x.reps ?? 0) + 1e-9)
       if (reps < 1) continue
-      points.push({ seanceId: s.id, date: s.debut, kg: chargeAffichee(id, x.kg ?? 0), reps, parts: partsRemplies(reps, objectif) })
+      points.push({ seanceId: s.id, date: s.debut, kg: x.kg ?? 0, reps, parts: partsRemplies(reps, objectif) })
     }
   }
   return points.sort((a, b) => a.date.localeCompare(b.date))
