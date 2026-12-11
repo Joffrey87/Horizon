@@ -31,6 +31,8 @@ export interface SeanceFaite {
   fin: string
   dureeSec: number
   notes: string
+  /** Poids du corps du jour (kg), facultatif. */
+  poidsKg?: number
   series: SerieFaite[]
 }
 
@@ -47,6 +49,7 @@ interface Ligne {
   ended_at: string
   duration_sec: number
   notes: string | null
+  body_weight_kg?: number | string | null
   sets: SerieFaite[] | null
 }
 
@@ -59,6 +62,7 @@ const versSeance = (l: Ligne): SeanceFaite => ({
   fin: l.ended_at,
   dureeSec: l.duration_sec,
   notes: l.notes ?? '',
+  poidsKg: l.body_weight_kg == null ? undefined : Number(l.body_weight_kg),
   series: l.sets ?? [],
 })
 
@@ -98,6 +102,7 @@ export const stockageSupabase: StockageEntrainement = {
       ended_at: s.fin,
       duration_sec: s.dureeSec,
       notes: s.notes || null,
+      body_weight_kg: s.poidsKg ?? null,
       sets: s.series,
     }
     if (horsLigne() || lireFile().length) { garderHorsLigne('upsert', s.id, ligne); return }

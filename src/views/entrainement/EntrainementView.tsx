@@ -62,6 +62,7 @@ export function EntrainementView() {
   const [enCours, setEnCours] = useState<SeanceEnCours | null>(() => lireEnCours())
   const [ecran, setEcran] = useState<Ecran>('accueil')
   const [notes, setNotes] = useState('')
+  const [poids, setPoids] = useState('')
   const [finSeance, setFinSeance] = useState<number | null>(null)
   const [enregistrement, setEnregistrement] = useState(false)
 
@@ -213,9 +214,11 @@ export function EntrainementView() {
         fin: new Date(fin).toISOString(),
         dureeSec: Math.round((fin - enCours.debut) / 1000),
         notes,
+        poidsKg: poidsSaisi(poids),
         series: seriesFaites(),
       })
       setEnCours(null)
+      setPoids('')
       setEcran('accueil')
       await charger()
     } catch (e) {
@@ -295,8 +298,11 @@ export function EntrainementView() {
         series={seriesFaites()}
         dureeSec={Math.round(((finSeance ?? Date.now()) - enCours.debut) / 1000)}
         notes={notes}
+        poids={poids}
+        dernierPoids={historique.find((h) => h.poidsKg != null)?.poidsKg}
         enregistrement={enregistrement}
         onNotes={setNotes}
+        onPoids={setPoids}
         onEnregistrer={() => void enregistrer()}
         onRetour={() => setEcran('seance')}
       />
@@ -453,6 +459,7 @@ export function HistoriquePage() {
                   {ouverte === h.id ? <ChevronDown size={15} className="text-ink-3" /> : <ChevronRight size={15} className="text-ink-3" />}
                   <span className="font-medium">{SEANCES[h.seance].titre}</span>
                   <span className="text-sm text-ink-3">{jour(h.debut)}</span>
+                  {h.poidsKg != null && <span className="text-xs text-ink-3">{nombre(h.poidsKg)} kg</span>}
                 </span>
                 <span className="text-sm tabular-nums text-ink-2">{chrono(h.dureeSec)} · {nombre(tonnage(h.series))} kg</span>
               </button>
@@ -677,6 +684,12 @@ function Pas(props: { label: string; valeur?: number; pas: number; onChange: (v:
 
 // ---------- Bilan ----------
 
+/** « 67,5 » → 67.5 ; vide ou invalide → undefined. */
+const poidsSaisi = (t: string) => {
+  const n = Number(t.trim().replace(',', '.'))
+  return t.trim() && Number.isFinite(n) && n > 20 && n < 400 ? n : undefined
+}
+
 function ListeSeries({ series }: { series: SerieFaite[] }) {
   const groupes = new Map<string, SerieFaite[]>()
   for (const s of series) groupes.set(s.exerciceNom, [...(groupes.get(s.exerciceNom) ?? []), s])
@@ -701,8 +714,11 @@ function Bilan(props: {
   series: SerieFaite[]
   dureeSec: number
   notes: string
+  poids: string
+  dernierPoids?: number
   enregistrement: boolean
   onNotes: (v: string) => void
+  onPoids: (v: string) => void
   onEnregistrer: () => void
   onRetour: () => void
 }) {
@@ -726,6 +742,11 @@ function Bilan(props: {
       <div className="card p-3 text-sm">
         {series.length ? <ListeSeries series={series} /> : <p className="text-ink-3">Aucune série de travail validée.</p>}
       </div>
+      <label className="block space-y-1">
+        <span className="text-sm text-ink-2">Poids du corps (kg), facultatif</span>
+        <input className="field" inputMode="decimal" value={props.poids} onChange={(e) => props.onPoids(e.target.value)}
+          placeholder={props.dernierPoids != null ? `Dernier : ${nombre(props.dernierPoids)} kg` : 'Ex. 67,5'} />
+      </label>
       <label className="block space-y-1">
         <span className="text-sm text-ink-2">Notes et ressenti</span>
         <textarea className="field" rows={3} value={props.notes} onChange={(e) => props.onNotes(e.target.value)}
